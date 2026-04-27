@@ -11,6 +11,7 @@ const config: Config = {
   coverageDirectory: "coverage",
   testEnvironment: "node",
   moduleNameMapper: {
+    "^(\\.{1,2}/.*)\\.js$": "$1",
     "^@rungo/shared$": "<rootDir>/../../packages/shared/src/index.ts",
     "^@rungo/types$": "<rootDir>/../../packages/types/src/index.ts",
     "^@rungo/config$": "<rootDir>/../../packages/config/src/index.ts",

@@ -1,4 +1,4 @@
-import type { AdminOverviewDto, AdminUserDto, AuthResponseDto, ConquestDto, PaginatedResult, RunDto, UsageMetricDto } from "@rungo/types";
+import type { AdminOverviewDto, AdminUserDto, AuthResponseDto, ConquestDto, HealthAdminOverviewDto, HealthProviderDto, HealthSyncLogDto, PaginatedResult, RunDto, UsageMetricDto } from "@rungo/types";
 
 const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
 const ACCESS_KEY = "rungo_admin_access";
@@ -65,4 +65,7 @@ export const adminApi = {
   table: (name: string) => apiFetch<{ tableName: string; rows: unknown[]; total: number }>(`/admin/database/tables/${name}`),
   runs: () => apiFetch<PaginatedResult<RunDto>>("/admin/runs"),
   conquests: () => apiFetch<PaginatedResult<ConquestDto>>("/admin/conquests"),
+  healthOverview: () => apiFetch<HealthAdminOverviewDto>("/admin/health/overview"),
+  healthProviders: () => apiFetch<HealthProviderDto[]>("/admin/health/providers"),
+  healthSyncErrors: () => apiFetch<HealthSyncLogDto[]>("/admin/health/sync-errors"),
 };

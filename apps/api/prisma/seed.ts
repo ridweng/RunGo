@@ -18,6 +18,8 @@ const polygon = (coordinates: [number, number][]) => ({
 
 async function main() {
   await prisma.usageEvent.deleteMany();
+  await prisma.healthSyncLog.deleteMany();
+  await prisma.healthConnection.deleteMany();
   await prisma.conquest.deleteMany();
   await prisma.run.deleteMany();
   await prisma.refreshToken.deleteMany();
@@ -246,6 +248,15 @@ async function main() {
       durationSeconds: 1500,
       averagePace: 595,
       status: "COMPLETED",
+      externalProvider: "APPLE_HEALTH",
+      externalWorkoutId: "seed-apple-health-thames-pulse",
+      externalSyncStatus: "SYNCED",
+      syncedToHealthAt: new Date(Date.now() - 1000 * 60 * 15),
+      heartRateAvg: 143,
+      heartRateMax: 171,
+      caloriesBurned: 238,
+      steps: 3150,
+      sourceDevice: "Apple Watch",
       gpsTrace: [
         { latitude: 51.5007, longitude: -0.1246, timestamp: new Date(Date.now() - 1000 * 1500).toISOString() },
         { latitude: 51.5033, longitude: -0.1195, timestamp: new Date(Date.now() - 1000 * 1200).toISOString() },
@@ -266,6 +277,15 @@ async function main() {
       durationSeconds: 1800,
       averagePace: 618,
       status: "COMPLETED",
+      externalProvider: "ANDROID_HEALTH_CONNECT",
+      externalWorkoutId: "seed-health-connect-mapocho-spark",
+      externalSyncStatus: "IMPORTED",
+      importedFromHealthAt: new Date(Date.now() - 1000 * 60 * 55),
+      heartRateAvg: 151,
+      heartRateMax: 178,
+      caloriesBurned: 260,
+      steps: 3400,
+      sourceDevice: "Pixel Watch",
       gpsTrace: [
         { latitude: -33.4375, longitude: -70.6695, timestamp: new Date(Date.now() - 1000 * 1800).toISOString() },
         { latitude: -33.4356, longitude: -70.6603, timestamp: new Date(Date.now() - 1000 * 1200).toISOString() },
@@ -300,6 +320,49 @@ async function main() {
     }),
   ]);
 
+  await prisma.$transaction([
+    prisma.healthConnection.create({
+      data: {
+        userId: londonUser.id,
+        provider: "APPLE_HEALTH",
+        platform: "ios",
+        permissionsGranted: true,
+        importEnabled: true,
+        exportEnabled: true,
+        lastSyncAt: new Date(),
+      },
+    }),
+    prisma.healthConnection.create({
+      data: {
+        userId: santiagoUser.id,
+        provider: "ANDROID_HEALTH_CONNECT",
+        platform: "android",
+        permissionsGranted: true,
+        importEnabled: true,
+        exportEnabled: false,
+        lastSyncAt: new Date(Date.now() - 1000 * 60 * 45),
+      },
+    }),
+    prisma.healthSyncLog.create({
+      data: {
+        userId: londonUser.id,
+        provider: "APPLE_HEALTH",
+        direction: "EXPORT",
+        status: "SUCCESS",
+        message: "Seed Apple Health export",
+      },
+    }),
+    prisma.healthSyncLog.create({
+      data: {
+        userId: santiagoUser.id,
+        provider: "ANDROID_HEALTH_CONNECT",
+        direction: "IMPORT",
+        status: "SUCCESS",
+        message: "Seed Health Connect import",
+      },
+    }),
+  ]);
+
   await prisma.usageEvent.createMany({
     data: [
       { type: UsageEventType.USER_REGISTERED, userId: admin.id, country: admin.country, city: admin.city },
@@ -315,10 +378,14 @@ async function main() {
       { type: UsageEventType.RUN_COMPLETED, userId: santiagoUser.id, country: santiago.country, city: santiago.name },
       { type: UsageEventType.TRAIL_CONQUERED, userId: santiagoUser.id, country: santiago.country, city: santiago.name },
       { type: UsageEventType.TERRITORY_CONQUERED, userId: santiagoUser.id, country: santiago.country, city: santiago.name },
+      { type: UsageEventType.HEALTH_CONNECTED, userId: londonUser.id, country: london.country, city: london.name, metadata: { provider: "APPLE_HEALTH" } },
+      { type: UsageEventType.HEALTH_SYNCED, userId: londonUser.id, country: london.country, city: london.name, metadata: { provider: "APPLE_HEALTH" } },
+      { type: UsageEventType.HEALTH_CONNECTED, userId: santiagoUser.id, country: santiago.country, city: santiago.name, metadata: { provider: "ANDROID_HEALTH_CONNECT" } },
+      { type: UsageEventType.HEALTH_SYNCED, userId: santiagoUser.id, country: santiago.country, city: santiago.name, metadata: { provider: "ANDROID_HEALTH_CONNECT" } },
     ],
   });
 
-  console.info("Seeded RunGo with admin, users, teams, cities, trails, territories, runs, conquests, and usage events.");
+  console.info("Seeded RunGo with admin, users, teams, cities, trails, territories, runs, conquests, health connections, and usage events.");
 }
 
 main()

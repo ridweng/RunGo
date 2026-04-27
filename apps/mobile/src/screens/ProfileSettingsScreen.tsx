@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Alert, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, TextInput } from "react-native";
 import { GlassCard } from "../components/GlassCard";
+import { HealthDevicesSection } from "../components/health/HealthDevicesSection";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { api } from "../services/api";
 import { useAuthStore } from "../state/authStore";
@@ -27,7 +28,7 @@ export function ProfileSettingsScreen() {
   }
 
   return (
-    <View style={styles.screen}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.eyebrow}>Settings</Text>
       <Text style={styles.title}>Runner profile</Text>
       <GlassCard style={{ marginTop: 18 }}>
@@ -44,12 +45,14 @@ export function ProfileSettingsScreen() {
         <PrimaryButton label="Save settings" onPress={save} loading={saving} />
         <PrimaryButton label="Log out" variant="rose" onPress={logout} style={{ marginTop: 12 }} />
       </GlassCard>
-    </View>
+      <HealthDevicesSection />
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: 20, paddingTop: 76, backgroundColor: colors.ink },
+  screen: { flex: 1, backgroundColor: colors.ink },
+  content: { padding: 20, paddingTop: 76, paddingBottom: 32 },
   eyebrow: { color: colors.lime, textTransform: "uppercase", letterSpacing: 2, fontWeight: "900" },
   title: { color: colors.text, fontSize: 36, fontWeight: "900", marginTop: 8 },
   input: {

@@ -11,6 +11,7 @@ import {
   CITY_REPOSITORY,
   CONQUEST_REPOSITORY,
   EXTERNAL_TRAIL_SOURCE,
+  HEALTH_REPOSITORY,
   METRICS_REPOSITORY,
   PASSWORD_HASHER,
   REFRESH_TOKEN_REPOSITORY,
@@ -37,11 +38,13 @@ import { PrismaRefreshTokenRepository } from "./infrastructure/repositories/pris
 import { PrismaRunRepository } from "./infrastructure/repositories/prisma-run.repository";
 import { PrismaTeamRepository } from "./infrastructure/repositories/prisma-team.repository";
 import { PrismaUserRepository } from "./infrastructure/repositories/prisma-user.repository";
+import { PrismaHealthRepository } from "./infrastructure/repositories/health/prisma-health.repository";
 import { AdminController } from "./interfaces/http/controllers/admin.controller";
 import { AuthController } from "./interfaces/http/controllers/auth.controller";
 import { CitiesController, TeamsController, TerritoriesController, TrailsController } from "./interfaces/http/controllers/catalog.controller";
 import { ConquestsController } from "./interfaces/http/controllers/conquests.controller";
-import { HealthController } from "./interfaces/http/controllers/health.controller";
+import { SystemHealthController } from "./interfaces/http/controllers/health.controller";
+import { HealthIntegrationsController } from "./interfaces/http/controllers/health-integrations.controller";
 import { RunsController } from "./interfaces/http/controllers/runs.controller";
 import { UsersController } from "./interfaces/http/controllers/users.controller";
 
@@ -57,7 +60,8 @@ import { UsersController } from "./interfaces/http/controllers/users.controller"
     AuthController,
     CitiesController,
     ConquestsController,
-    HealthController,
+    HealthIntegrationsController,
+    SystemHealthController,
     RunsController,
     TeamsController,
     TerritoriesController,
@@ -80,6 +84,7 @@ import { UsersController } from "./interfaces/http/controllers/users.controller"
     PrismaRunRepository,
     PrismaConquestRepository,
     PrismaMetricsRepository,
+    PrismaHealthRepository,
     PrismaRefreshTokenRepository,
     { provide: APP_FILTER, useClass: HttpExceptionFilter },
     { provide: USER_REPOSITORY, useExisting: PrismaUserRepository },
@@ -90,6 +95,7 @@ import { UsersController } from "./interfaces/http/controllers/users.controller"
     { provide: RUN_REPOSITORY, useExisting: PrismaRunRepository },
     { provide: CONQUEST_REPOSITORY, useExisting: PrismaConquestRepository },
     { provide: METRICS_REPOSITORY, useExisting: PrismaMetricsRepository },
+    { provide: HEALTH_REPOSITORY, useExisting: PrismaHealthRepository },
     { provide: REFRESH_TOKEN_REPOSITORY, useExisting: PrismaRefreshTokenRepository },
     { provide: PASSWORD_HASHER, useExisting: Argon2PasswordHasher },
     { provide: TOKEN_SERVICE, useExisting: JwtTokenAdapter },

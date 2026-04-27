@@ -53,3 +53,15 @@ Ports are declared in `application/ports`. Adapters live under `infrastructure`.
 - Mobile: Expo React Native, React Navigation, Zustand, TanStack Query, SecureStore, react-native-maps, Expo Location.
 - Admin: Vite React, Tailwind CSS, TanStack Query, Recharts.
 - Website: Astro static export with semantic SEO pages.
+
+## Health and Wearables
+
+Shared health abstractions live under `packages/shared/src/health`. The mobile app selects a platform adapter:
+
+- `AppleHealthAdapter` for iOS / Apple HealthKit.
+- `AndroidHealthConnectAdapter` for Android / Health Connect.
+- `MockHealthAdapter` for unsupported platforms or builds without native modules.
+
+The app depends on `HealthProviderPort`, not direct HealthKit or Health Connect calls. Future Garmin, Fitbit, Strava, Polar, Suunto, Coros, and Wahoo support should add adapters behind the same port.
+
+The backend stores only summary health metadata on `Run`, plus provider connection state and sync logs. Raw heart-rate streams and full health datasets are intentionally not persisted in v2.

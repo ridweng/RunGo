@@ -1,0 +1,66 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+---
+<BaseLayout
+  title="Running app with Apple Watch and Android Health Connect support | RunGo"
+  description="RunGo supports Apple Health, Apple Watch, Android Health Connect, Wear OS, Samsung Galaxy Watch, Pixel Watch, marathon training, GPS running, and privacy-first health sync."
+>
+  <main>
+    <section class="hero">
+      <div class="hero-grid" aria-hidden="true"></div>
+      <div class="trail" aria-hidden="true"></div>
+      <div class="container hero-content">
+        <p class="eyebrow">Smartwatch running support</p>
+        <h1>Health sync for territory runners.</h1>
+        <p class="hero-copy">RunGo is a running app with Apple Watch, Apple Health, Android Health Connect, Wear OS, Samsung Galaxy Watch, and Pixel Watch support designed for GPS running, marathon training, and team territory conquest.</p>
+        <a class="cta" href="/#download">Get early access</a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <p class="eyebrow">Supported ecosystems</p>
+        <h2>Built around native health platforms first.</h2>
+        <div class="grid grid-3" style="margin-top: 24px;">
+          <article class="card">
+            <h3>Apple Health and Apple Watch</h3>
+            <p>RunGo can read running workouts, distance, duration, pace, heart rate, calories, steps, and workout routes where Apple Health permissions allow.</p>
+          </article>
+          <article class="card">
+            <h3>Android Health Connect</h3>
+            <p>RunGo is an Android running app with Health Connect architecture for exercise sessions, distance, calories, heart rate, steps, speed, and route-aware run summaries.</p>
+          </article>
+          <article class="card">
+            <h3>Wear OS watches</h3>
+            <p>Samsung Galaxy Watch, Google Pixel Watch, and other Wear OS devices can contribute through Health Connect when users grant permission.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section band">
+      <div class="container">
+        <p class="eyebrow">Marathon training</p>
+        <h2>A GPS running app for marathons and city-scale goals.</h2>
+        <div class="grid grid-3" style="margin-top: 24px;">
+          <article class="card"><h3>Import completed runs</h3><p>Bring eligible smartwatch workouts into RunGo and associate them with city progress where validation rules allow.</p></article>
+          <article class="card"><h3>Export app runs</h3><p>Write completed RunGo workouts back to Apple Health or Health Connect when export permission is enabled.</p></article>
+          <article class="card"><h3>Keep conquest context</h3><p>Health workouts can carry metadata connecting runs with trails, territories, and team contribution.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <p class="eyebrow">Privacy first</p>
+        <h2>Your health data stays sensitive.</h2>
+        <p class="hero-copy">RunGo asks before reading or writing health data. The app stores only summarized metrics needed for run history, sync status, duplicate prevention, and territory context. Heart rate, calories, steps, and source device details are never used for advertising and should never be written to logs.</p>
+        <div class="faq" style="margin-top: 24px;">
+          <details open><summary>Can I use RunGo without health sync?</summary><p>Yes. Health integrations enhance the running experience but are not required for GPS tracking or territory conquest.</p></details>
+          <details><summary>Can I disable imports and exports separately?</summary><p>Yes. RunGo supports independent controls for importing workouts and exporting completed app runs.</p></details>
+          <details><summary>Does RunGo support Garmin, Fitbit, Strava, Polar, Suunto, Coros, and Wahoo?</summary><p>The architecture includes future provider adapters for those ecosystems. Apple Health and Android Health Connect are the primary native integrations in this version.</p></details>
+        </div>
+      </div>
+    </section>
+  </main>
+</BaseLayout>

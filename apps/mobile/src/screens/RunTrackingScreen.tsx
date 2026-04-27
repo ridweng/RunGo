@@ -7,6 +7,8 @@ import { calculateAveragePaceSecondsPerKm, calculateTraceDistanceMeters, formatP
 import { PrimaryButton } from "../components/PrimaryButton";
 import type { RootStackParamList } from "../navigation/types";
 import { api } from "../services/api";
+import { createHealthProvider } from "../infrastructure/health";
+import { getHealthPreferences } from "../infrastructure/health/healthPreferences";
 import { useRunStore } from "../state/runStore";
 import { colors } from "../theme/colors";
 import { formatDistance, formatDuration } from "../utils/format";
@@ -76,6 +78,46 @@ export function RunTrackingScreen({ navigation }: NativeStackScreenProps<RootSta
     setFinishing(true);
     try {
       const summary = await api.finishRun(activeRun.id, trace);
+      try {
+        const preferences = await getHealthPreferences();
+        if (preferences.provider && preferences.exportEnabled) {
+          const healthProvider = createHealthProvider();
+          const exportResult = await healthProvider.exportWorkout({
+            id: summary.run.id,
+            provider: preferences.provider,
+            startTime: summary.run.startedAt,
+            endTime: summary.run.endedAt ?? new Date().toISOString(),
+            durationSeconds: summary.run.durationSeconds,
+            distanceMeters: summary.run.distanceMeters,
+            averagePace: summary.run.averagePace,
+            gpsTrace: summary.run.gpsTrace,
+            metadata: {
+              app: "RunGo",
+              runId: summary.run.id,
+              cityId: summary.run.cityId,
+              conquestIds: summary.conquests.map((conquest) => conquest.id),
+              territoryIds: summary.conquests.map((conquest) => conquest.territoryId).filter(Boolean) as string[],
+              trailIds: summary.conquests.map((conquest) => conquest.trailId).filter(Boolean) as string[],
+            },
+          });
+          const healthMetadata: Parameters<typeof api.updateRunHealthMetadata>[1] = {
+            externalProvider: exportResult.provider,
+            externalSyncStatus: "SYNCED",
+            syncedToHealthAt: exportResult.syncedAt,
+          };
+          if (exportResult.externalWorkoutId) healthMetadata.externalWorkoutId = exportResult.externalWorkoutId;
+          const updatedRun = await api.updateRunHealthMetadata(summary.run.id, healthMetadata);
+          summary.run = updatedRun;
+        }
+      } catch {
+        const preferences = await getHealthPreferences();
+        if (preferences.provider) {
+          await api.updateRunHealthMetadata(summary.run.id, {
+            externalProvider: preferences.provider,
+            externalSyncStatus: "FAILED",
+          });
+        }
+      }
       setSummary(summary);
       setActiveRun(null);
       navigation.replace("RunSummary");

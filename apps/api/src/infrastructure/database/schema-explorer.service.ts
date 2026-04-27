@@ -12,6 +12,8 @@ const tableDelegates = {
   Run: "run",
   Conquest: "conquest",
   UsageEvent: "usageEvent",
+  HealthConnection: "healthConnection",
+  HealthSyncLog: "healthSyncLog",
 } as const;
 
 type TableName = keyof typeof tableDelegates;

@@ -1,4 +1,5 @@
 import type { Coordinates, GeoJsonLineString, GeoJsonPolygon, GpsPoint } from "@rungo/types";
+export * from "./health/index.js";
 
 const EARTH_RADIUS_METERS = 6_371_000;
 

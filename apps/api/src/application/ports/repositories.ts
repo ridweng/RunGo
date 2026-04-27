@@ -4,6 +4,12 @@ import type {
   AuthUser,
   CityDto,
   ConquestDto,
+  HealthAdminOverviewDto,
+  HealthConnectionDto,
+  HealthProviderDto,
+  HealthProviderId,
+  HealthStatusDto,
+  HealthSyncLogDto,
   PaginatedResult,
   RunDto,
   TeamDto,
@@ -82,6 +88,40 @@ export interface RunRepositoryPort {
   }): Promise<RunDto>;
   listForUser(userId: UUID): Promise<RunDto[]>;
   listAll(page: number, pageSize: number): Promise<PaginatedResult<RunDto>>;
+  importHealthWorkout(input: {
+    userId: UUID;
+    cityId: UUID;
+    startedAt: Date;
+    endedAt: Date;
+    distanceMeters: number;
+    durationSeconds: number;
+    averagePace: number;
+    gpsTrace: RunDto["gpsTrace"];
+    externalProvider: HealthProviderId;
+    externalWorkoutId: string;
+    importedFromHealthAt: Date;
+    heartRateAvg?: number;
+    heartRateMax?: number;
+    caloriesBurned?: number;
+    steps?: number;
+    sourceDevice?: string;
+  }): Promise<RunDto>;
+  updateHealthMetadata(
+    id: UUID,
+    userId: UUID,
+    input: Partial<{
+      externalProvider: HealthProviderId;
+      externalWorkoutId: string;
+      externalSyncStatus: RunDto["externalSyncStatus"];
+      syncedToHealthAt: Date;
+      importedFromHealthAt: Date;
+      heartRateAvg: number;
+      heartRateMax: number;
+      caloriesBurned: number;
+      steps: number;
+      sourceDevice: string;
+    }>,
+  ): Promise<RunDto>;
 }
 
 export interface ConquestRepositoryPort {
@@ -115,6 +155,9 @@ export interface MetricsRepositoryPort {
       | "TERRITORY_CONQUERED"
       | "TRAIL_CONQUERED"
       | "PROFILE_UPDATED"
+      | "HEALTH_CONNECTED"
+      | "HEALTH_DISCONNECTED"
+      | "HEALTH_SYNCED"
       | "LOGOUT";
     userId?: UUID | undefined;
     country?: string | undefined;
@@ -128,4 +171,31 @@ export interface RefreshTokenRepositoryPort {
   findActiveByHash(tokenHash: string): Promise<{ id: UUID; userId: UUID; expiresAt: Date } | null>;
   revoke(id: UUID, replacedById?: UUID | undefined): Promise<void>;
   revokeAllForUser(userId: UUID): Promise<void>;
+}
+
+export interface HealthRepositoryPort {
+  providers(): Promise<HealthProviderDto[]>;
+  status(userId: UUID): Promise<HealthStatusDto>;
+  connect(input: {
+    userId: UUID;
+    provider: HealthProviderId;
+    platform: HealthConnectionDto["platform"];
+    permissionsGranted: boolean;
+    importEnabled: boolean;
+    exportEnabled: boolean;
+  }): Promise<HealthConnectionDto>;
+  disconnect(userId: UUID, provider: HealthProviderId): Promise<HealthConnectionDto>;
+  updateSyncSettings(userId: UUID, provider: HealthProviderId, input: { importEnabled?: boolean; exportEnabled?: boolean }): Promise<HealthConnectionDto>;
+  markSynced(userId: UUID, provider: HealthProviderId): Promise<void>;
+  createSyncLog(input: {
+    userId: UUID;
+    provider: HealthProviderId;
+    direction: HealthSyncLogDto["direction"];
+    status: HealthSyncLogDto["status"];
+    message?: string;
+  }): Promise<HealthSyncLogDto>;
+  syncLogs(userId: UUID): Promise<HealthSyncLogDto[]>;
+  adminOverview(): Promise<HealthAdminOverviewDto>;
+  adminProviders(): Promise<HealthProviderDto[]>;
+  adminSyncErrors(): Promise<HealthSyncLogDto[]>;
 }

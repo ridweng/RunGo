@@ -1,4 +1,5 @@
-import type { AuthResponseDto, CityDto, ConquestDto, RunDto, TeamLeaderboardDto, TerritoryDto, TrailDto } from "@rungo/types";
+import type { AuthResponseDto, CityDto, ConquestDto, HealthConnectionDto, HealthStatusDto, HealthSyncLogDto, RunDto, TeamLeaderboardDto, TerritoryDto, TrailDto } from "@rungo/types";
+import type { HealthProviderId } from "@rungo/shared";
 import { tokenStorage } from "./tokenStorage";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3001";
@@ -49,9 +50,18 @@ export const api = {
   startRun: (cityId: string) => apiRequest<RunDto>("/runs/start", { method: "POST", body: JSON.stringify({ cityId }) }),
   finishRun: (runId: string, gpsTrace: RunDto["gpsTrace"]) =>
     apiRequest<{ run: RunDto; conquests: ConquestDto[] }>(`/runs/${runId}/finish`, { method: "POST", body: JSON.stringify({ gpsTrace }) }),
+  updateRunHealthMetadata: (runId: string, input: Partial<Pick<RunDto, "externalProvider" | "externalWorkoutId" | "externalSyncStatus" | "syncedToHealthAt" | "heartRateAvg" | "heartRateMax" | "caloriesBurned" | "steps" | "sourceDevice">>) =>
+    apiRequest<RunDto>(`/runs/${runId}/health-metadata`, { method: "PATCH", body: JSON.stringify(input) }),
   myRuns: () => apiRequest<RunDto[]>("/runs/me"),
   myConquests: () => apiRequest<ConquestDto[]>("/conquests/me"),
   updateMe: (input: Partial<{ username: string; country: string; city: string; teamId: string }>) =>
     apiRequest<AuthResponseDto["user"]>("/users/me", { method: "PATCH", body: JSON.stringify(input) }),
   territory: (id: string) => apiRequest<TerritoryDto>(`/territories/${id}`),
+  healthStatus: () => apiRequest<HealthStatusDto>("/health/status"),
+  connectHealth: (input: { provider: HealthProviderId; platform: "ios" | "android" | "external" | "mock"; permissionsGranted: boolean; importEnabled: boolean; exportEnabled: boolean }) =>
+    apiRequest<HealthConnectionDto>("/health/connect", { method: "POST", body: JSON.stringify(input) }),
+  disconnectHealth: (provider: HealthProviderId) => apiRequest<HealthConnectionDto>("/health/disconnect", { method: "POST", body: JSON.stringify({ provider }) }),
+  syncHealth: (provider: HealthProviderId, input: { importEnabled?: boolean; exportEnabled?: boolean } = {}) =>
+    apiRequest<{ status: "SUCCESS"; log: HealthSyncLogDto }>("/health/sync", { method: "POST", body: JSON.stringify({ provider, ...input }) }),
+  healthLogs: () => apiRequest<HealthSyncLogDto[]>("/health/sync/logs"),
 };

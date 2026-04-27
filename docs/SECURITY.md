@@ -30,6 +30,8 @@
 - AsyncStorage is reserved for non-sensitive cache data.
 - Passwords are never stored on device.
 - GPS traces are submitted only when finishing a run in this version.
+- Health provider preferences are local and non-secret; native health permissions remain controlled by iOS/Android.
+- Health metrics must not be logged. RunGo stores only summarized metrics such as average heart rate, max heart rate, calories, steps, source device, provider reference, and sync status.
 
 ## Admin
 
@@ -46,3 +48,4 @@
 - Add centralized audit log retention.
 - Add anomaly detection for impossible GPS traces.
 - Add stricter rate limits for auth endpoints.
+- Add encrypted columns or app-layer field encryption for sensitive health-derived metrics if regulatory requirements demand it.

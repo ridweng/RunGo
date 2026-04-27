@@ -1,8 +1,8 @@
 import { Controller, Get } from "@nestjs/common";
 import { PrismaService } from "../../../infrastructure/database/prisma/prisma.service";
 
-@Controller("health")
-export class HealthController {
+@Controller("system/health")
+export class SystemHealthController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get()

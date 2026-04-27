@@ -24,6 +24,45 @@ enum RunStatus {
   CANCELLED
 }
 
+enum HealthProvider {
+  APPLE_HEALTH
+  ANDROID_HEALTH_CONNECT
+  GARMIN
+  FITBIT
+  STRAVA
+  POLAR
+  SUUNTO
+  COROS
+  WAHOO
+  MOCK
+}
+
+enum HealthPlatform {
+  ios
+  android
+  external
+  mock
+}
+
+enum ExternalSyncStatus {
+  NOT_SYNCED
+  SYNCED
+  FAILED
+  PARTIAL
+  IMPORTED
+}
+
+enum HealthSyncDirection {
+  IMPORT
+  EXPORT
+}
+
+enum HealthSyncStatus {
+  SUCCESS
+  FAILED
+  PARTIAL
+}
+
 enum UsageEventType {
   USER_REGISTERED
   APP_OPEN
@@ -34,6 +73,9 @@ enum UsageEventType {
   TERRITORY_CONQUERED
   TRAIL_CONQUERED
   PROFILE_UPDATED
+  HEALTH_CONNECTED
+  HEALTH_DISCONNECTED
+  HEALTH_SYNCED
   LOGOUT
 }
 
@@ -55,6 +97,8 @@ model User {
   conquests      Conquest[]
   refreshTokens  RefreshToken[]
   usageEvents    UsageEvent[]
+  healthConnections HealthConnection[]
+  healthSyncLogs HealthSyncLog[]
 
   @@index([city, country])
   @@index([role])
@@ -152,11 +196,56 @@ model Run {
   averagePace     Float       @default(0)
   gpsTrace        Json        @default("[]")
   status          RunStatus   @default(STARTED)
+  externalProvider HealthProvider?
+  externalWorkoutId String?
+  externalSyncStatus ExternalSyncStatus @default(NOT_SYNCED)
+  syncedToHealthAt DateTime?
+  importedFromHealthAt DateTime?
+  heartRateAvg    Float?
+  heartRateMax    Float?
+  caloriesBurned  Float?
+  steps           Int?
+  sourceDevice    String?
   createdAt       DateTime    @default(now())
   conquests       Conquest[]
 
   @@index([userId, createdAt])
   @@index([cityId, status])
+  @@index([externalProvider])
+  @@unique([externalProvider, externalWorkoutId])
+}
+
+model HealthConnection {
+  id                 String         @id @default(uuid()) @db.Uuid
+  userId             String         @db.Uuid
+  user               User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider           HealthProvider
+  platform           HealthPlatform
+  permissionsGranted Boolean        @default(false)
+  importEnabled      Boolean        @default(false)
+  exportEnabled      Boolean        @default(false)
+  lastSyncAt         DateTime?
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+
+  @@unique([userId, provider])
+  @@index([provider])
+  @@index([platform])
+}
+
+model HealthSyncLog {
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String              @db.Uuid
+  user      User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider  HealthProvider
+  direction HealthSyncDirection
+  status    HealthSyncStatus
+  message   String?
+  createdAt DateTime            @default(now())
+
+  @@index([userId, createdAt])
+  @@index([provider, status])
+  @@index([direction, createdAt])
 }
 
 model Conquest {

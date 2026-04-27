@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import type React from "react";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Flag, Footprints, Sparkles } from "lucide-react-native";
+import { Flame, Flag, Footprints, HeartPulse, Sparkles, Watch } from "lucide-react-native";
 import { GlassCard } from "../components/GlassCard";
 import { PrimaryButton } from "../components/PrimaryButton";
 import type { RootStackParamList } from "../navigation/types";
@@ -41,6 +42,21 @@ export function RunSummaryScreen({ navigation }: NativeStackScreenProps<RootStac
           <SummaryMetric label="Trails" value={String(trailClaims)} />
           <SummaryMetric label="Territories" value={String(territoryClaims)} />
         </View>
+        {(summary.run.externalProvider || summary.run.heartRateAvg || summary.run.caloriesBurned || summary.run.steps || summary.run.sourceDevice) ? (
+          <View style={styles.healthPanel}>
+            <View style={styles.healthHeader}>
+              <Watch color={colors.cyan} size={18} />
+              <Text style={styles.healthTitle}>{healthSyncLabel(summary.run.externalProvider, summary.run.externalSyncStatus)}</Text>
+            </View>
+            <View style={styles.healthGrid}>
+              <HealthMetric icon={<HeartPulse color={colors.rose} size={16} />} label="Avg HR" value={summary.run.heartRateAvg ? `${Math.round(summary.run.heartRateAvg)} bpm` : "--"} />
+              <HealthMetric icon={<HeartPulse color={colors.rose} size={16} />} label="Max HR" value={summary.run.heartRateMax ? `${Math.round(summary.run.heartRateMax)} bpm` : "--"} />
+              <HealthMetric icon={<Flame color={colors.orange} size={16} />} label="Calories" value={summary.run.caloriesBurned ? `${Math.round(summary.run.caloriesBurned)} kcal` : "--"} />
+              <HealthMetric icon={<Footprints color={colors.lime} size={16} />} label="Steps" value={summary.run.steps ? String(summary.run.steps) : "--"} />
+            </View>
+            {summary.run.sourceDevice ? <Text style={styles.sourceDevice}>Source device: {summary.run.sourceDevice}</Text> : null}
+          </View>
+        ) : null}
       </GlassCard>
       <PrimaryButton label="Return to map" onPress={() => navigation.replace("MainMap")} style={{ marginTop: 18 }} />
       <Pressable onPress={() => navigation.navigate("Team")} style={styles.secondary}>
@@ -59,6 +75,25 @@ function SummaryMetric({ label, value }: { label: string; value: string }) {
   );
 }
 
+function HealthMetric({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return (
+    <View style={styles.healthMetric}>
+      {icon}
+      <Text style={styles.healthMetricValue}>{value}</Text>
+      <Text style={styles.healthMetricLabel}>{label}</Text>
+    </View>
+  );
+}
+
+function healthSyncLabel(provider: string | null, status: string) {
+  if (!provider) return "Health sync not enabled";
+  if (status === "FAILED") return "Health sync failed";
+  if (status === "IMPORTED") return "Imported from health provider";
+  if (provider === "APPLE_HEALTH") return "Synced to Apple Health";
+  if (provider === "ANDROID_HEALTH_CONNECT") return "Synced to Health Connect";
+  return "Synced to health provider";
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, justifyContent: "center", padding: 20, backgroundColor: colors.ink },
   burst: { width: 72, height: 72, borderRadius: 8, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(185,242,39,0.12)" },
@@ -67,6 +102,14 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 10 },
   metricValue: { color: colors.text, fontSize: 24, fontWeight: "900" },
   metricLabel: { color: colors.muted },
+  healthPanel: { borderTopWidth: 1, borderColor: colors.border, marginTop: 8, paddingTop: 14, gap: 12 },
+  healthHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
+  healthTitle: { color: colors.text, fontWeight: "900" },
+  healthGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  healthMetric: { width: "48%", borderRadius: 8, backgroundColor: "rgba(8,10,15,0.55)", padding: 10, gap: 4 },
+  healthMetricValue: { color: colors.text, fontWeight: "900" },
+  healthMetricLabel: { color: colors.muted, fontSize: 11 },
+  sourceDevice: { color: colors.muted, fontSize: 12 },
   secondary: { alignItems: "center", marginTop: 16 },
   secondaryText: { color: colors.cyan, fontWeight: "800" },
 });

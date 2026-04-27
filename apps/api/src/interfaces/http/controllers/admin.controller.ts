@@ -1,9 +1,9 @@
 import { Body, Controller, ForbiddenException, Get, Inject, Param, Post, Query, UseGuards } from "@nestjs/common";
 import { LoginDto } from "../../../application/dto/auth.dto";
 import { PaginationDto, UserSearchDto } from "../../../application/dto/pagination.dto";
-import { CACHE_PORT, CONQUEST_REPOSITORY, METRICS_REPOSITORY, RUN_REPOSITORY, USER_REPOSITORY } from "../../../application/ports/tokens";
+import { CACHE_PORT, CONQUEST_REPOSITORY, HEALTH_REPOSITORY, METRICS_REPOSITORY, RUN_REPOSITORY, USER_REPOSITORY } from "../../../application/ports/tokens";
 import type { CachePort } from "../../../application/ports/cache";
-import type { ConquestRepositoryPort, MetricsRepositoryPort, RunRepositoryPort, UserRepositoryPort } from "../../../application/ports/repositories";
+import type { ConquestRepositoryPort, HealthRepositoryPort, MetricsRepositoryPort, RunRepositoryPort, UserRepositoryPort } from "../../../application/ports/repositories";
 import { LoginUserUseCase } from "../../../application/use-cases/auth.use-cases";
 import { SchemaExplorerService } from "../../../infrastructure/database/schema-explorer.service";
 import { AdminGuard } from "../guards/admin.guard";
@@ -17,6 +17,7 @@ export class AdminController {
     @Inject(USER_REPOSITORY) private readonly users: UserRepositoryPort,
     @Inject(RUN_REPOSITORY) private readonly runs: RunRepositoryPort,
     @Inject(CONQUEST_REPOSITORY) private readonly conquests: ConquestRepositoryPort,
+    @Inject(HEALTH_REPOSITORY) private readonly health: HealthRepositoryPort,
     @Inject(METRICS_REPOSITORY) private readonly metrics: MetricsRepositoryPort,
     @Inject(CACHE_PORT) private readonly cache: CachePort,
   ) {}
@@ -97,5 +98,29 @@ export class AdminController {
   @Get("conquests")
   listConquests(@Query() query: PaginationDto) {
     return this.conquests.listAll(query.page, query.pageSize);
+  }
+
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get("health/overview")
+  healthOverview() {
+    return this.health.adminOverview();
+  }
+
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get("health/providers")
+  healthProviders() {
+    return this.health.adminProviders();
+  }
+
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get("health/sync-errors")
+  healthSyncErrors() {
+    return this.health.adminSyncErrors();
+  }
+
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get("stats/health-usage")
+  healthUsage() {
+    return this.health.adminOverview();
   }
 }

@@ -25,6 +25,18 @@ export type GeoJsonPolygon = {
 export type UserRole = "USER" | "ADMIN";
 export type RunStatus = "STARTED" | "COMPLETED" | "CANCELLED";
 export type Difficulty = "EASY" | "MEDIUM" | "HARD";
+export type ExternalSyncStatus = "NOT_SYNCED" | "SYNCED" | "FAILED" | "PARTIAL" | "IMPORTED";
+export type HealthProviderId =
+  | "APPLE_HEALTH"
+  | "ANDROID_HEALTH_CONNECT"
+  | "GARMIN"
+  | "FITBIT"
+  | "STRAVA"
+  | "POLAR"
+  | "SUUNTO"
+  | "COROS"
+  | "WAHOO"
+  | "MOCK";
 
 export type AuthTokens = {
   accessToken: string;
@@ -93,6 +105,16 @@ export type RunDto = {
   averagePace: number;
   gpsTrace: GpsPoint[];
   status: RunStatus;
+  externalProvider: HealthProviderId | null;
+  externalWorkoutId: string | null;
+  externalSyncStatus: ExternalSyncStatus;
+  syncedToHealthAt: string | null;
+  importedFromHealthAt: string | null;
+  heartRateAvg: number | null;
+  heartRateMax: number | null;
+  caloriesBurned: number | null;
+  steps: number | null;
+  sourceDevice: string | null;
 };
 
 export type ConquestDto = {
@@ -135,6 +157,58 @@ export type AdminOverviewDto = {
   territoriesConquered: number;
   appOpens: number;
   teamLeaderboard: TeamLeaderboardDto[];
+};
+
+export type HealthConnectionDto = {
+  id: UUID;
+  userId: UUID;
+  provider: HealthProviderId;
+  platform: "ios" | "android" | "external" | "mock";
+  permissionsGranted: boolean;
+  importEnabled: boolean;
+  exportEnabled: boolean;
+  lastSyncAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type HealthSyncLogDto = {
+  id: UUID;
+  userId: UUID;
+  provider: HealthProviderId;
+  direction: "IMPORT" | "EXPORT";
+  status: "SUCCESS" | "FAILED" | "PARTIAL";
+  message: string | null;
+  createdAt: string;
+};
+
+export type HealthProviderDto = {
+  provider: HealthProviderId;
+  displayName: string;
+  platform: "ios" | "android" | "external" | "mock";
+  supportsRead: boolean;
+  supportsWrite: boolean;
+  supportsRoute: boolean;
+  supportsHeartRate: boolean;
+  supportsCalories: boolean;
+  supportsSteps: boolean;
+  futureProvider?: boolean;
+};
+
+export type HealthStatusDto = {
+  providers: HealthProviderDto[];
+  connections: HealthConnectionDto[];
+};
+
+export type HealthAdminOverviewDto = {
+  appleHealthUsers: number;
+  androidHealthConnectUsers: number;
+  connectedUsers: number;
+  importedWorkouts: number;
+  exportedWorkouts: number;
+  syncSuccessRate: number;
+  syncErrors: number;
+  popularSourceDevices: UsageMetricDto[];
 };
 
 export type AdminUserDto = AuthUser & {

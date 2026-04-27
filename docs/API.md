@@ -34,8 +34,20 @@ Admin-only list/detail routes require `ADMIN`.
 
 - `POST /runs/start`
 - `POST /runs/:id/finish`
+- `POST /runs/import-health-workout`
+- `PATCH /runs/:id/health-metadata`
 - `GET /runs/me`
 - `GET /runs/:id`
+
+## Health
+
+- `GET /health/providers`
+- `GET /health/status`
+- `POST /health/connect`
+- `POST /health/disconnect`
+- `PATCH /health/sync-settings`
+- `POST /health/sync`
+- `GET /health/sync/logs`
 
 ## Conquests and Teams
 
@@ -58,5 +70,9 @@ Admin-only list/detail routes require `ADMIN`.
 - `GET /admin/activations`
 - `GET /admin/runs`
 - `GET /admin/conquests`
+- `GET /admin/health/overview`
+- `GET /admin/health/providers`
+- `GET /admin/health/sync-errors`
+- `GET /admin/stats/health-usage`
 
 Swagger docs are available at `/docs` when the API is running.

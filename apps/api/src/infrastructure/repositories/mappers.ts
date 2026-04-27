@@ -1,5 +1,18 @@
-import type { City, Conquest, Run, Team, Territory, Trail, User } from "@prisma/client";
-import type { AdminUserDto, CityDto, ConquestDto, GeoJsonLineString, GeoJsonPolygon, GpsPoint, RunDto, TeamDto, TerritoryDto, TrailDto } from "@rungo/types";
+import type { City, Conquest, HealthConnection, HealthSyncLog, Run, Team, Territory, Trail, User } from "@prisma/client";
+import type {
+  AdminUserDto,
+  CityDto,
+  ConquestDto,
+  GeoJsonLineString,
+  GeoJsonPolygon,
+  GpsPoint,
+  HealthConnectionDto,
+  HealthSyncLogDto,
+  RunDto,
+  TeamDto,
+  TerritoryDto,
+  TrailDto,
+} from "@rungo/types";
 import type { UserEntity } from "../../domain/entities/user.entity";
 import type { TrailEntity } from "../../domain/entities/trail.entity";
 import type { TerritoryEntity } from "../../domain/entities/territory.entity";
@@ -92,6 +105,16 @@ export const toRunDto = (run: Run): RunDto => ({
   averagePace: run.averagePace,
   gpsTrace: run.gpsTrace as unknown as GpsPoint[],
   status: run.status,
+  externalProvider: run.externalProvider,
+  externalWorkoutId: run.externalWorkoutId,
+  externalSyncStatus: run.externalSyncStatus,
+  syncedToHealthAt: run.syncedToHealthAt?.toISOString() ?? null,
+  importedFromHealthAt: run.importedFromHealthAt?.toISOString() ?? null,
+  heartRateAvg: run.heartRateAvg,
+  heartRateMax: run.heartRateMax,
+  caloriesBurned: run.caloriesBurned,
+  steps: run.steps,
+  sourceDevice: run.sourceDevice,
 });
 
 export const toRunEntity = (run: Run): RunEntity => ({
@@ -105,6 +128,16 @@ export const toRunEntity = (run: Run): RunEntity => ({
   averagePace: run.averagePace,
   gpsTrace: run.gpsTrace as unknown as GpsPoint[],
   status: run.status,
+  externalProvider: run.externalProvider,
+  externalWorkoutId: run.externalWorkoutId,
+  externalSyncStatus: run.externalSyncStatus,
+  syncedToHealthAt: run.syncedToHealthAt,
+  importedFromHealthAt: run.importedFromHealthAt,
+  heartRateAvg: run.heartRateAvg,
+  heartRateMax: run.heartRateMax,
+  caloriesBurned: run.caloriesBurned,
+  steps: run.steps,
+  sourceDevice: run.sourceDevice,
   createdAt: run.createdAt,
 });
 
@@ -118,4 +151,27 @@ export const toConquestDto = (conquest: Conquest): ConquestDto => ({
   cityId: conquest.cityId,
   country: conquest.country,
   conqueredAt: conquest.conqueredAt.toISOString(),
+});
+
+export const toHealthConnectionDto = (connection: HealthConnection): HealthConnectionDto => ({
+  id: connection.id,
+  userId: connection.userId,
+  provider: connection.provider,
+  platform: connection.platform,
+  permissionsGranted: connection.permissionsGranted,
+  importEnabled: connection.importEnabled,
+  exportEnabled: connection.exportEnabled,
+  lastSyncAt: connection.lastSyncAt?.toISOString() ?? null,
+  createdAt: connection.createdAt.toISOString(),
+  updatedAt: connection.updatedAt.toISOString(),
+});
+
+export const toHealthSyncLogDto = (log: HealthSyncLog): HealthSyncLogDto => ({
+  id: log.id,
+  userId: log.userId,
+  provider: log.provider,
+  direction: log.direction,
+  status: log.status,
+  message: log.message,
+  createdAt: log.createdAt.toISOString(),
 });
