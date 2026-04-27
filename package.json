@@ -1,0 +1,33 @@
+{
+  "name": "rungo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "RunGo monorepo: running territory-conquest mobile app, NestJS API, admin dashboard, and static marketing website.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo run dev --parallel",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "typecheck": "turbo run typecheck",
+    "db:migrate": "npm run db:migrate -w @rungo/api",
+    "db:seed": "npm run db:seed -w @rungo/api",
+    "db:studio": "npm run db:studio -w @rungo/api"
+  },
+  "devDependencies": {
+    "@types/node": "^20.12.12",
+    "concurrently": "^8.2.2",
+    "eslint": "^8.57.0",
+    "prettier": "^3.2.5",
+    "turbo": "^2.0.0",
+    "typescript": "^5.4.5"
+  },
+  "engines": {
+    "node": ">=20.11.0",
+    "npm": ">=10.0.0"
+  }
+}

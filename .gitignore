@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+.pnp.*
+
+# Build output
+dist/
+build/
+.next/
+.turbo/
+.expo/
+coverage/
+
+# Runtime and local state
+*.log
+logs/
+tmp/
+.DS_Store
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Prisma
+apps/api/prisma/dev.db
+
+# Mobile native/generated output
+apps/mobile/android/
+apps/mobile/ios/
+
+# Editor
+.idea/
+.vscode/
