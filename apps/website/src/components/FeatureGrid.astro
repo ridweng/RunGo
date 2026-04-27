@@ -1,0 +1,18 @@
+---
+const features = [
+  ["Run to claim", "Complete verified GPS routes to conquer trails and city territories."],
+  ["Team control", "Every run contributes to your team score and visible map ownership."],
+  ["City leagues", "Start in London and Santiago, with clean import adapters for future cities."],
+  ["Secure by design", "Tokens, location traces, and account data are handled through hardened API flows."],
+  ["Performance aware", "Map data, metrics, and sessions use Redis-backed caching and invalidation."],
+  ["Built to scale", "Hexagonal backend architecture keeps validation, imports, and gameplay rules replaceable."],
+];
+---
+<div class="grid grid-3">
+  {features.map(([title, copy]) => (
+    <article class="card">
+      <h3>{title}</h3>
+      <p>{copy}</p>
+    </article>
+  ))}
+</div>

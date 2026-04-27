@@ -17,6 +17,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
   validate(payload: {
     sub: string;
     email: string;
+    username: string;
     role: AuthUser["role"];
     teamId: string | null;
     city: string;
@@ -25,7 +26,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
     return {
       id: payload.sub,
       email: payload.email,
-      username: payload.email.split("@")[0] ?? "runner",
+      username: payload.username,
       role: payload.role,
       teamId: payload.teamId,
       city: payload.city,

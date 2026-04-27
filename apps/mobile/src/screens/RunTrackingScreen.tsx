@@ -1,0 +1,151 @@
+import { useEffect, useMemo, useState } from "react";
+import { Alert, StyleSheet, Text, View } from "react-native";
+import * as Location from "expo-location";
+import MapView, { Polyline } from "react-native-maps";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { calculateAveragePaceSecondsPerKm, calculateTraceDistanceMeters, formatPace } from "@rungo/shared";
+import { PrimaryButton } from "../components/PrimaryButton";
+import type { RootStackParamList } from "../navigation/types";
+import { api } from "../services/api";
+import { useRunStore } from "../state/runStore";
+import { colors } from "../theme/colors";
+import { formatDistance, formatDuration } from "../utils/format";
+
+export function RunTrackingScreen({ navigation }: NativeStackScreenProps<RootStackParamList, "RunTracking">) {
+  const activeRun = useRunStore((state) => state.activeRun);
+  const trace = useRunStore((state) => state.trace);
+  const addPoint = useRunStore((state) => state.addPoint);
+  const setSummary = useRunStore((state) => state.setSummary);
+  const setActiveRun = useRunStore((state) => state.setActiveRun);
+  const [elapsed, setElapsed] = useState(0);
+  const [finishing, setFinishing] = useState(false);
+
+  useEffect(() => {
+    if (!activeRun) navigation.replace("MainMap");
+  }, [activeRun, navigation]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (activeRun) setElapsed(Math.floor((Date.now() - new Date(activeRun.startedAt).getTime()) / 1000));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [activeRun]);
+
+  useEffect(() => {
+    let subscription: Location.LocationSubscription | null = null;
+    async function watch() {
+      const permission = await Location.requestForegroundPermissionsAsync();
+      if (permission.status !== "granted") {
+        Alert.alert("Location required", "RunGo needs location permission to track a run.");
+        return;
+      }
+      subscription = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.Highest,
+          distanceInterval: 8,
+          timeInterval: 4000,
+        },
+        (location) => {
+          const point = {
+            latitude: location.coords.latitude,
+            longitude: location.coords.longitude,
+            timestamp: new Date(location.timestamp).toISOString(),
+          };
+          addPoint({
+            ...point,
+            ...(location.coords.accuracy != null ? { accuracyMeters: location.coords.accuracy } : {}),
+            ...(location.coords.altitude != null ? { altitudeMeters: location.coords.altitude } : {}),
+            ...(location.coords.speed != null ? { speedMetersPerSecond: location.coords.speed } : {}),
+          });
+        },
+      );
+    }
+    void watch();
+    return () => subscription?.remove();
+  }, [addPoint]);
+
+  const distance = useMemo(() => calculateTraceDistanceMeters(trace), [trace]);
+  const pace = formatPace(calculateAveragePaceSecondsPerKm(distance, Math.max(elapsed, 1)));
+
+  async function finish() {
+    if (!activeRun) return;
+    if (trace.length < 2) {
+      Alert.alert("Keep moving", "RunGo needs at least two GPS points before finishing.");
+      return;
+    }
+    setFinishing(true);
+    try {
+      const summary = await api.finishRun(activeRun.id, trace);
+      setSummary(summary);
+      setActiveRun(null);
+      navigation.replace("RunSummary");
+    } catch (error) {
+      Alert.alert("Finish failed", error instanceof Error ? error.message : "Try again.");
+    } finally {
+      setFinishing(false);
+    }
+  }
+
+  const last = trace[trace.length - 1];
+
+  return (
+    <View style={styles.screen}>
+      {last ? (
+        <MapView
+          style={StyleSheet.absoluteFillObject}
+          initialRegion={{ latitude: last.latitude, longitude: last.longitude, latitudeDelta: 0.01, longitudeDelta: 0.01 }}
+        >
+          <Polyline coordinates={trace.map(({ latitude, longitude }) => ({ latitude, longitude }))} strokeColor={colors.lime} strokeWidth={6} />
+        </MapView>
+      ) : (
+        <View style={styles.waiting}>
+          <Text style={styles.waitingTitle}>Finding GPS signal</Text>
+          <Text style={styles.waitingCopy}>Move outdoors for best conquest validation.</Text>
+        </View>
+      )}
+      <View style={styles.metrics}>
+        <Metric label="Distance" value={formatDistance(distance)} />
+        <Metric label="Duration" value={formatDuration(elapsed)} />
+        <Metric label="Pace" value={pace} />
+      </View>
+      <View style={styles.finish}>
+        <PrimaryButton label="Stop and Finish Run" variant="rose" loading={finishing} onPress={finish} />
+      </View>
+    </View>
+  );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.metric}>
+      <Text style={styles.metricValue}>{value}</Text>
+      <Text style={styles.metricLabel}>{label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.ink },
+  waiting: { flex: 1, alignItems: "center", justifyContent: "center", padding: 20 },
+  waitingTitle: { color: colors.text, fontSize: 28, fontWeight: "900" },
+  waitingCopy: { color: colors.muted, marginTop: 8 },
+  metrics: {
+    position: "absolute",
+    top: 56,
+    left: 16,
+    right: 16,
+    flexDirection: "row",
+    gap: 10,
+  },
+  metric: {
+    flex: 1,
+    borderRadius: 8,
+    backgroundColor: colors.panelSoft,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 12,
+  },
+  metricValue: { color: colors.text, fontSize: 20, fontWeight: "900" },
+  metricLabel: { color: colors.muted, fontSize: 12 },
+  finish: { position: "absolute", left: 16, right: 16, bottom: 28 },
+});

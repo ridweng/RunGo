@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import type { CityRepositoryPort, TerritoryRepositoryPort, TrailRepositoryPort } from "../../application/ports/repositories";
 import { PrismaService } from "../database/prisma/prisma.service";
 import { toCityDto, toTerritoryDto, toTerritoryEntity, toTrailDto, toTrailEntity } from "./mappers";
@@ -23,10 +24,9 @@ export class PrismaTrailRepository implements TrailRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(cityId?: string) {
-    const trails = await this.prisma.trail.findMany({
-      where: cityId ? { cityId } : undefined,
-      orderBy: { name: "asc" },
-    });
+    const args: Prisma.TrailFindManyArgs = { orderBy: { name: "asc" } };
+    if (cityId) args.where = { cityId };
+    const trails = await this.prisma.trail.findMany(args);
     return trails.map(toTrailDto);
   }
 
@@ -46,10 +46,9 @@ export class PrismaTerritoryRepository implements TerritoryRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(cityId?: string) {
-    const territories = await this.prisma.territory.findMany({
-      where: cityId ? { cityId } : undefined,
-      orderBy: { name: "asc" },
-    });
+    const args: Prisma.TerritoryFindManyArgs = { orderBy: { name: "asc" } };
+    if (cityId) args.where = { cityId };
+    const territories = await this.prisma.territory.findMany(args);
     return territories.map(toTerritoryDto);
   }
 

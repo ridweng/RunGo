@@ -1,9 +1,9 @@
 import { Test } from "@nestjs/testing";
 import request from "supertest";
-import { AppModule } from "../src/app.module";
 
 describe.skip("Auth API contract", () => {
   it("exposes the health endpoint without auth", async () => {
+    const { AppModule } = await import("../src/app.module");
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     const app = moduleRef.createNestApplication();
     await app.init();

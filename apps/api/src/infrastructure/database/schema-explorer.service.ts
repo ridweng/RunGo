@@ -42,7 +42,7 @@ export class SchemaExplorerService {
   async tableRows(tableName: string, page = 1, pageSize = 25) {
     if (!this.isTableName(tableName)) throw new NotFoundException("Unknown table");
     const delegateName = tableDelegates[tableName];
-    const delegate = this.prisma[delegateName] as {
+    const delegate = this.prisma[delegateName] as unknown as {
       count: () => Promise<number>;
       findMany: (args: { skip: number; take: number }) => Promise<unknown[]>;
     };

@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "RunGo",
+    "slug": "rungo",
+    "scheme": "rungo",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.rungo.mobile",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "RunGo uses your location to track runs and validate trail and territory conquests."
+      }
+    },
+    "android": {
+      "package": "app.rungo.mobile",
+      "permissions": ["ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "RunGo uses your location to track runs and validate trail and territory conquests."
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": "http://localhost:3001"
+    }
+  }
+}

@@ -25,6 +25,7 @@ export class JwtTokenAdapter implements TokenServicePort {
       {
         sub: user.id,
         email: user.email,
+        username: user.username,
         role: user.role,
         teamId: user.teamId,
         city: user.city,

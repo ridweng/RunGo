@@ -38,14 +38,15 @@ export class PrismaUserRepository implements UserRepositoryPort {
   }
 
   async updateProfile(id: string, input: Parameters<UserRepositoryPort["updateProfile"]>[1]) {
+    const data: Prisma.UserUncheckedUpdateInput = {};
+    if (input.username !== undefined) data.username = input.username;
+    if (input.country !== undefined) data.country = input.country;
+    if (input.city !== undefined) data.city = input.city;
+    if (input.teamId !== undefined) data.teamId = input.teamId;
+
     const user = await this.prisma.user.update({
       where: { id },
-      data: {
-        username: input.username,
-        country: input.country,
-        city: input.city,
-        teamId: input.teamId,
-      },
+      data,
     });
     return toAuthUser(toUserEntity(user));
   }

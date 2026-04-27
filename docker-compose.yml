@@ -1,0 +1,85 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: rungo-postgres
+    environment:
+      POSTGRES_DB: rungo
+      POSTGRES_USER: rungo
+      POSTGRES_PASSWORD: rungo_dev_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - rungo_postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rungo -d rungo"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    container_name: rungo-redis
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./infra/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      dockerfile: infra/docker/api.Dockerfile
+    container_name: rungo-api
+    environment:
+      NODE_ENV: development
+      API_PORT: 3001
+      API_PUBLIC_URL: http://localhost:3001
+      DATABASE_URL: postgresql://rungo:rungo_dev_password@postgres:5432/rungo?schema=public
+      REDIS_URL: redis://redis:6379
+      API_CORS_ORIGINS: http://localhost:5173,http://localhost:4321,http://localhost:19006
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-dev-access-secret-change-before-production}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-local-dev-refresh-secret-change-before-production}
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL: 30d
+      PASSWORD_PEPPER: ${PASSWORD_PEPPER:-local-dev-password-pepper}
+      ADMIN_EMAIL: admin@rungo.local
+      ADMIN_PASSWORD: ChangeMe123!
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["sh", "-c", "npm run db:deploy -w @rungo/api && npm run start -w @rungo/api"]
+
+  admin:
+    build:
+      context: .
+      dockerfile: infra/docker/admin.Dockerfile
+      args:
+        VITE_API_URL: http://localhost:3001
+    container_name: rungo-admin
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+  website:
+    build:
+      context: .
+      dockerfile: infra/docker/website.Dockerfile
+    container_name: rungo-website
+    environment:
+      PUBLIC_SITE_URL: http://localhost:4321
+    ports:
+      - "4321:4321"
+
+volumes:
+  rungo_postgres_data:

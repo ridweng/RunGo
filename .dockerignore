@@ -5,6 +5,7 @@ build
 .next
 .turbo
 .expo
+.astro
 coverage
 .git
 .DS_Store

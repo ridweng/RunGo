@@ -1,4 +1,5 @@
 import { Injectable } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../database/prisma/prisma.service";
 import type { MetricsRepositoryPort } from "../../application/ports/repositories";
 
@@ -58,14 +59,15 @@ export class PrismaMetricsRepository implements MetricsRepositoryPort {
   }
 
   async record(input: Parameters<MetricsRepositoryPort["record"]>[0]) {
+    const data: Prisma.UsageEventUncheckedCreateInput = {
+      type: input.type,
+      ...(input.userId ? { userId: input.userId } : {}),
+      ...(input.country ? { country: input.country } : {}),
+      ...(input.city ? { city: input.city } : {}),
+      ...(input.metadata ? { metadata: input.metadata as Prisma.InputJsonObject } : {}),
+    };
     await this.prisma.usageEvent.create({
-      data: {
-        type: input.type,
-        userId: input.userId,
-        country: input.country,
-        city: input.city,
-        metadata: input.metadata,
-      },
+      data,
     });
   }
 

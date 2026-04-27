@@ -3,6 +3,7 @@ import type { AuthUser, UUID } from "@rungo/types";
 export type AccessTokenPayload = {
   sub: UUID;
   email: string;
+  username: string;
   role: AuthUser["role"];
   teamId: UUID | null;
   city: string;

@@ -8,6 +8,7 @@ build/
 .next/
 .turbo/
 .expo/
+.astro/
 coverage/
 
 # Runtime and local state

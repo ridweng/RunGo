@@ -1,0 +1,80 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+import FeatureGrid from "../components/FeatureGrid.astro";
+---
+<BaseLayout
+  title="RunGo | GPS running app and territory running game"
+  description="RunGo is a gamified GPS running app where runners claim trails, conquer territory, and compete for team control across London and Santiago."
+>
+  <main>
+    <section class="hero">
+      <div class="hero-grid" aria-hidden="true"></div>
+      <div class="trail" aria-hidden="true"></div>
+      <div class="container hero-content">
+        <p class="eyebrow">GPS running app for city conquest</p>
+        <h1>RunGo</h1>
+        <p class="hero-copy">A next-generation running challenge app where every workout leaves a mark on the city. Track GPS runs, complete trails, claim territories, and push your team up the leaderboard.</p>
+        <a class="cta" href="#download">Get early access</a>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <p class="eyebrow">Why runners use it</p>
+        <h2>Fitness progress with a competitive city map.</h2>
+        <FeatureGrid />
+      </div>
+    </section>
+
+    <section class="section band">
+      <div class="container grid grid-3">
+        <a class="card city-link" href="/cities/london/">
+          <div class="city-map" aria-hidden="true"></div>
+          <h3>London running trails</h3>
+          <p>Claim Thames-side paths, Hyde Park routes, and team-controlled urban sectors.</p>
+        </a>
+        <a class="card city-link" href="/cities/santiago/">
+          <div class="city-map" aria-hidden="true"></div>
+          <h3>Santiago running trails</h3>
+          <p>Run the Mapocho corridor, Santa Lucia climbs, and high-energy team districts.</p>
+        </a>
+        <article class="card">
+          <div class="city-map" aria-hidden="true"></div>
+          <h3>More cities next</h3>
+          <p>RunGo includes an external trail source adapter for future city and trail imports.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="container">
+        <p class="eyebrow">App preview</p>
+        <h2>Map-first, team-powered, built for repeat runs.</h2>
+        <div class="grid grid-3" style="margin-top: 24px;">
+          <article class="card"><h3>Live territory map</h3><p>View trails, territories, and team control from the main screen.</p></article>
+          <article class="card"><h3>Run tracking</h3><p>See distance, duration, pace, and route progress while moving.</p></article>
+          <article class="card"><h3>Conquest summary</h3><p>Finish a run and see new claims, team points, and personal stats.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section band faq">
+      <div class="container">
+        <p class="eyebrow">FAQ</p>
+        <h2>Gamified running without giving up serious fitness.</h2>
+        <details open><summary>Is RunGo a running app or a game?</summary><p>It is both: a GPS running app with game-like territory control, team standings, and city objectives.</p></details>
+        <details><summary>What cities are supported first?</summary><p>The first seeded cities are London, United Kingdom and Santiago, Chile.</p></details>
+        <details><summary>How are territories conquered?</summary><p>The backend validates submitted GPS traces against trail paths and territory polygons, then records valid conquests.</p></details>
+        <details><summary>How does RunGo protect accounts?</summary><p>Passwords are hashed, tokens rotate through refresh sessions, and sensitive data is kept out of public clients.</p></details>
+      </div>
+    </section>
+
+    <section id="download" class="section">
+      <div class="container">
+        <p class="eyebrow">Early access</p>
+        <h2>Bring your running team into the city game.</h2>
+        <p class="hero-copy">RunGo is prepared for mobile app releases, internal operations, secure APIs, and SEO-friendly city pages.</p>
+      </div>
+    </section>
+  </main>
+</BaseLayout>

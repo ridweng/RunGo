@@ -21,7 +21,7 @@ export class PrismaRefreshTokenRepository implements RefreshTokenRepositoryPort 
       where: { id },
       data: {
         revokedAt: new Date(),
-        replacedById,
+        ...(replacedById ? { replacedById } : {}),
       },
     });
   }

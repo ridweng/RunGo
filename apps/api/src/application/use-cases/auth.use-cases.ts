@@ -166,7 +166,7 @@ export class LogoutUseCase {
     private readonly metrics: MetricsRepositoryPort,
   ) {}
 
-  async execute(input: { refreshToken?: string; user?: AuthUser }): Promise<{ ok: true }> {
+  async execute(input: { refreshToken?: string | undefined; user?: AuthUser | undefined }): Promise<{ ok: true }> {
     if (input.refreshToken) {
       try {
         await this.tokens.verifyRefreshToken(input.refreshToken);

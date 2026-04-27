@@ -28,10 +28,10 @@ export type CreateUserInput = {
 };
 
 export type UserSearchInput = {
-  query?: string;
-  city?: string;
-  country?: string;
-  role?: "USER" | "ADMIN";
+  query?: string | undefined;
+  city?: string | undefined;
+  country?: string | undefined;
+  role?: "USER" | "ADMIN" | undefined;
   page: number;
   pageSize: number;
 };
@@ -116,16 +116,16 @@ export interface MetricsRepositoryPort {
       | "TRAIL_CONQUERED"
       | "PROFILE_UPDATED"
       | "LOGOUT";
-    userId?: UUID;
-    country?: string;
-    city?: string;
-    metadata?: Record<string, unknown>;
+    userId?: UUID | undefined;
+    country?: string | undefined;
+    city?: string | undefined;
+    metadata?: Record<string, unknown> | undefined;
   }): Promise<void>;
 }
 
 export interface RefreshTokenRepositoryPort {
   create(input: { id: UUID; userId: UUID; tokenHash: string; expiresAt: Date }): Promise<void>;
   findActiveByHash(tokenHash: string): Promise<{ id: UUID; userId: UUID; expiresAt: Date } | null>;
-  revoke(id: UUID, replacedById?: UUID): Promise<void>;
+  revoke(id: UUID, replacedById?: UUID | undefined): Promise<void>;
   revokeAllForUser(userId: UUID): Promise<void>;
 }

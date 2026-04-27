@@ -68,10 +68,10 @@ export class FinishRunUseCase {
 
     const validation = this.policy.validate(input.gpsTrace, trails, territories);
     const endedAt = new Date();
-    const durationSeconds = Math.max(
-      1,
-      Math.round((new Date(input.gpsTrace[input.gpsTrace.length - 1].timestamp).getTime() - new Date(input.gpsTrace[0].timestamp).getTime()) / 1000),
-    );
+    const firstPoint = input.gpsTrace[0];
+    const lastPoint = input.gpsTrace[input.gpsTrace.length - 1];
+    if (!firstPoint || !lastPoint) throw new ForbiddenError("GPS trace is too short");
+    const durationSeconds = Math.max(1, Math.round((new Date(lastPoint.timestamp).getTime() - new Date(firstPoint.timestamp).getTime()) / 1000));
     const averagePace = calculateAveragePaceSecondsPerKm(validation.distanceMeters, durationSeconds);
 
     const finishedRun = await this.runs.finish({
