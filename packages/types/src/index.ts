@@ -31,6 +31,10 @@ export type AuthTokens = {
   refreshToken: string;
 };
 
+export type AuthResponseDto = AuthTokens & {
+  user: AuthUser;
+};
+
 export type AuthUser = {
   id: UUID;
   email: string;
@@ -103,12 +107,46 @@ export type ConquestDto = {
   conqueredAt: string;
 };
 
+export type UsageMetricDto = {
+  label: string;
+  value: number;
+};
+
+export type TeamLeaderboardDto = {
+  teamId: UUID;
+  name: string;
+  color: string;
+  city: string;
+  country: string;
+  territories: number;
+  trails: number;
+  runs: number;
+  score: number;
+};
+
 export type AdminOverviewDto = {
   users: number;
+  activeUsers: number;
   dailyActiveUsers: number;
   weeklyActiveUsers: number;
   monthlyActiveUsers: number;
+  runsStarted: number;
   runsCompleted: number;
   territoriesConquered: number;
-  teams: TeamDto[];
+  appOpens: number;
+  teamLeaderboard: TeamLeaderboardDto[];
+};
+
+export type AdminUserDto = AuthUser & {
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  lastLoginAt: string | null;
+};
+
+export type PaginatedResult<T> = {
+  data: T[];
+  page: number;
+  pageSize: number;
+  total: number;
 };

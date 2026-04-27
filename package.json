@@ -14,9 +14,15 @@
     "test": "turbo run test",
     "format": "prettier --write .",
     "typecheck": "turbo run typecheck",
+    "dev:api": "npm run dev -w @rungo/api",
+    "dev:admin": "npm run dev -w @rungo/admin",
+    "dev:website": "npm run dev -w @rungo/website",
+    "dev:mobile": "npm run start -w @rungo/mobile",
     "db:migrate": "npm run db:migrate -w @rungo/api",
     "db:seed": "npm run db:seed -w @rungo/api",
-    "db:studio": "npm run db:studio -w @rungo/api"
+    "db:studio": "npm run db:studio -w @rungo/api",
+    "docker:up": "docker compose up --build",
+    "docker:down": "docker compose down"
   },
   "devDependencies": {
     "@types/node": "^20.12.12",

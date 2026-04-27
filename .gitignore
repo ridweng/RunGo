@@ -23,10 +23,16 @@ tmp/
 
 # Prisma
 apps/api/prisma/dev.db
+apps/api/.env
+apps/api/prisma/migrations/*/migration_lock.toml
 
 # Mobile native/generated output
 apps/mobile/android/
 apps/mobile/ios/
+apps/mobile/.expo/
+
+# Generated clients
+apps/api/node_modules/.prisma/
 
 # Editor
 .idea/
