@@ -1,0 +1,85 @@
+import { Injectable } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import { toAuthUser } from "../../domain/entities/user.entity";
+import type { CreateUserInput, UserRepositoryPort, UserSearchInput } from "../../application/ports/repositories";
+import { PrismaService } from "../database/prisma/prisma.service";
+import { toAdminUserDto, toUserEntity } from "./mappers";
+
+@Injectable()
+export class PrismaUserRepository implements UserRepositoryPort {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(input: CreateUserInput) {
+    const user = await this.prisma.user.create({
+      data: {
+        email: input.email,
+        username: input.username,
+        passwordHash: input.passwordHash,
+        country: input.country,
+        city: input.city,
+        teamId: input.teamId ?? null,
+      },
+    });
+    return toUserEntity(user);
+  }
+
+  async findByEmail(email: string) {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    return user ? toUserEntity(user) : null;
+  }
+
+  async findById(id: string) {
+    const user = await this.prisma.user.findUnique({ where: { id } });
+    return user ? toUserEntity(user) : null;
+  }
+
+  async updateLastLogin(id: string) {
+    await this.prisma.user.update({ where: { id }, data: { lastLoginAt: new Date() } });
+  }
+
+  async updateProfile(id: string, input: Parameters<UserRepositoryPort["updateProfile"]>[1]) {
+    const user = await this.prisma.user.update({
+      where: { id },
+      data: {
+        username: input.username,
+        country: input.country,
+        city: input.city,
+        teamId: input.teamId,
+      },
+    });
+    return toAuthUser(toUserEntity(user));
+  }
+
+  async search(input: UserSearchInput) {
+    const where: Prisma.UserWhereInput = {
+      ...(input.role ? { role: input.role } : {}),
+      ...(input.city ? { city: { contains: input.city, mode: "insensitive" } } : {}),
+      ...(input.country ? { country: { contains: input.country, mode: "insensitive" } } : {}),
+      ...(input.query
+        ? {
+            OR: [
+              { email: { contains: input.query, mode: "insensitive" } },
+              { username: { contains: input.query, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    };
+
+    const [total, users] = await this.prisma.$transaction([
+      this.prisma.user.count({ where }),
+      this.prisma.user.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        skip: (input.page - 1) * input.pageSize,
+        take: input.pageSize,
+      }),
+    ]);
+
+    return {
+      data: users.map(toAdminUserDto),
+      page: input.page,
+      pageSize: input.pageSize,
+      total,
+    };
+  }
+}

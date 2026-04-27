@@ -24,7 +24,6 @@ tmp/
 # Prisma
 apps/api/prisma/dev.db
 apps/api/.env
-apps/api/prisma/migrations/*/migration_lock.toml
 
 # Mobile native/generated output
 apps/mobile/android/

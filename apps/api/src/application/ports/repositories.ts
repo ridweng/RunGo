@@ -1,0 +1,131 @@
+import type {
+  AdminOverviewDto,
+  AdminUserDto,
+  AuthUser,
+  CityDto,
+  ConquestDto,
+  PaginatedResult,
+  RunDto,
+  TeamDto,
+  TeamLeaderboardDto,
+  TerritoryDto,
+  TrailDto,
+  UsageMetricDto,
+  UUID,
+} from "@rungo/types";
+import type { UserEntity } from "../../domain/entities/user.entity";
+import type { TrailEntity } from "../../domain/entities/trail.entity";
+import type { TerritoryEntity } from "../../domain/entities/territory.entity";
+import type { RunEntity } from "../../domain/entities/run.entity";
+
+export type CreateUserInput = {
+  email: string;
+  username: string;
+  passwordHash: string;
+  country: string;
+  city: string;
+  teamId?: UUID | null;
+};
+
+export type UserSearchInput = {
+  query?: string;
+  city?: string;
+  country?: string;
+  role?: "USER" | "ADMIN";
+  page: number;
+  pageSize: number;
+};
+
+export interface UserRepositoryPort {
+  create(input: CreateUserInput): Promise<UserEntity>;
+  findByEmail(email: string): Promise<UserEntity | null>;
+  findById(id: UUID): Promise<UserEntity | null>;
+  updateLastLogin(id: UUID): Promise<void>;
+  updateProfile(id: UUID, input: Partial<Pick<UserEntity, "username" | "city" | "country" | "teamId">>): Promise<AuthUser>;
+  search(input: UserSearchInput): Promise<PaginatedResult<AdminUserDto>>;
+}
+
+export interface TeamRepositoryPort {
+  list(): Promise<TeamDto[]>;
+  findDefault(city: string, country: string): Promise<TeamDto | null>;
+  leaderboard(): Promise<TeamLeaderboardDto[]>;
+}
+
+export interface CityRepositoryPort {
+  list(): Promise<CityDto[]>;
+  findById(id: UUID): Promise<CityDto | null>;
+}
+
+export interface TrailRepositoryPort {
+  list(cityId?: UUID): Promise<TrailDto[]>;
+  findById(id: UUID): Promise<TrailDto | null>;
+  findEntitiesByCity(cityId: UUID): Promise<TrailEntity[]>;
+}
+
+export interface TerritoryRepositoryPort {
+  list(cityId?: UUID): Promise<TerritoryDto[]>;
+  findById(id: UUID): Promise<TerritoryDto | null>;
+  findEntitiesByCity(cityId: UUID): Promise<TerritoryEntity[]>;
+  setControlledByTeam(territoryId: UUID, teamId: UUID): Promise<void>;
+}
+
+export interface RunRepositoryPort {
+  start(input: { userId: UUID; cityId: UUID; startedAt: Date }): Promise<RunDto>;
+  findById(id: UUID): Promise<RunEntity | null>;
+  finish(input: {
+    id: UUID;
+    endedAt: Date;
+    distanceMeters: number;
+    durationSeconds: number;
+    averagePace: number;
+    gpsTrace: RunDto["gpsTrace"];
+  }): Promise<RunDto>;
+  listForUser(userId: UUID): Promise<RunDto[]>;
+  listAll(page: number, pageSize: number): Promise<PaginatedResult<RunDto>>;
+}
+
+export interface ConquestRepositoryPort {
+  createMany(input: {
+    userId: UUID;
+    teamId: UUID;
+    runId: UUID;
+    cityId: UUID;
+    country: string;
+    trailIds: UUID[];
+    territoryIds: UUID[];
+  }): Promise<ConquestDto[]>;
+  listForUser(userId: UUID): Promise<ConquestDto[]>;
+  listForTeam(teamId: UUID): Promise<ConquestDto[]>;
+  listForTerritory(territoryId: UUID): Promise<ConquestDto[]>;
+  listAll(page: number, pageSize: number): Promise<PaginatedResult<ConquestDto>>;
+}
+
+export interface MetricsRepositoryPort {
+  overview(): Promise<AdminOverviewDto>;
+  usageByCountry(): Promise<UsageMetricDto[]>;
+  usageByCity(): Promise<UsageMetricDto[]>;
+  record(input: {
+    type:
+      | "USER_REGISTERED"
+      | "APP_OPEN"
+      | "LOGIN"
+      | "ADMIN_LOGIN"
+      | "RUN_STARTED"
+      | "RUN_COMPLETED"
+      | "TERRITORY_CONQUERED"
+      | "TRAIL_CONQUERED"
+      | "PROFILE_UPDATED"
+      | "LOGOUT";
+    userId?: UUID;
+    country?: string;
+    city?: string;
+    metadata?: Record<string, unknown>;
+  }): Promise<void>;
+}
+
+export interface RefreshTokenRepositoryPort {
+  create(input: { id: UUID; userId: UUID; tokenHash: string; expiresAt: Date }): Promise<void>;
+  findActiveByHash(tokenHash: string): Promise<{ id: UUID; userId: UUID; expiresAt: Date } | null>;
+  revoke(id: UUID, replacedById?: UUID): Promise<void>;
+  revokeAllForUser(userId: UUID): Promise<void>;
+}

@@ -1,0 +1,199 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum RunStatus {
+  STARTED
+  COMPLETED
+  CANCELLED
+}
+
+enum UsageEventType {
+  USER_REGISTERED
+  APP_OPEN
+  LOGIN
+  ADMIN_LOGIN
+  RUN_STARTED
+  RUN_COMPLETED
+  TERRITORY_CONQUERED
+  TRAIL_CONQUERED
+  PROFILE_UPDATED
+  LOGOUT
+}
+
+model User {
+  id             String       @id @default(uuid()) @db.Uuid
+  email          String       @unique
+  username       String       @unique
+  passwordHash   String
+  role           UserRole     @default(USER)
+  country        String
+  city           String
+  teamId         String?      @db.Uuid
+  team           Team?        @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  lastLoginAt    DateTime?
+  isActive       Boolean      @default(true)
+  runs           Run[]
+  conquests      Conquest[]
+  refreshTokens  RefreshToken[]
+  usageEvents    UsageEvent[]
+
+  @@index([city, country])
+  @@index([role])
+}
+
+model RefreshToken {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String   @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  replacedById String?  @db.Uuid
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Team {
+  id          String      @id @default(uuid()) @db.Uuid
+  name        String
+  color       String
+  city        String
+  country     String
+  createdAt   DateTime    @default(now())
+  users       User[]
+  territories Territory[] @relation("TerritoryControl")
+  conquests   Conquest[]
+
+  @@unique([name, city, country])
+  @@index([city, country])
+}
+
+model City {
+  id          String      @id @default(uuid()) @db.Uuid
+  name        String
+  country     String
+  latitude    Float
+  longitude   Float
+  createdAt   DateTime    @default(now())
+  trails      Trail[]
+  territories Territory[]
+  runs        Run[]
+  conquests   Conquest[]
+
+  @@unique([name, country])
+}
+
+model Trail {
+  id                       String      @id @default(uuid()) @db.Uuid
+  cityId                   String      @db.Uuid
+  city                     City        @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  name                     String
+  description              String
+  difficulty               Difficulty
+  distanceMeters           Int
+  estimatedDurationMinutes Int
+  geoJsonPath              Json
+  source                   String
+  createdAt                DateTime    @default(now())
+  conquests                Conquest[]
+
+  @@unique([cityId, name])
+  @@index([cityId])
+}
+
+model Territory {
+  id                 String     @id @default(uuid()) @db.Uuid
+  cityId             String     @db.Uuid
+  city               City       @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  name               String
+  geoJsonPolygon     Json
+  controlledByTeamId String?    @db.Uuid
+  controlledByTeam   Team?      @relation("TerritoryControl", fields: [controlledByTeamId], references: [id], onDelete: SetNull)
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+  conquests          Conquest[]
+
+  @@unique([cityId, name])
+  @@index([cityId])
+  @@index([controlledByTeamId])
+}
+
+model Run {
+  id              String      @id @default(uuid()) @db.Uuid
+  userId          String      @db.Uuid
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  cityId          String      @db.Uuid
+  city            City        @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  startedAt       DateTime
+  endedAt         DateTime?
+  distanceMeters  Int         @default(0)
+  durationSeconds Int         @default(0)
+  averagePace     Float       @default(0)
+  gpsTrace        Json        @default("[]")
+  status          RunStatus   @default(STARTED)
+  createdAt       DateTime    @default(now())
+  conquests       Conquest[]
+
+  @@index([userId, createdAt])
+  @@index([cityId, status])
+}
+
+model Conquest {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @db.Uuid
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId      String    @db.Uuid
+  team        Team      @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  trailId     String?   @db.Uuid
+  trail       Trail?    @relation(fields: [trailId], references: [id], onDelete: SetNull)
+  territoryId String?   @db.Uuid
+  territory   Territory? @relation(fields: [territoryId], references: [id], onDelete: SetNull)
+  runId       String    @db.Uuid
+  run         Run       @relation(fields: [runId], references: [id], onDelete: Cascade)
+  cityId      String    @db.Uuid
+  city        City      @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  country     String
+  conqueredAt DateTime  @default(now())
+
+  @@index([teamId, conqueredAt])
+  @@index([userId, conqueredAt])
+  @@index([cityId, conqueredAt])
+  @@unique([runId, trailId])
+  @@unique([runId, territoryId])
+}
+
+model UsageEvent {
+  id        String         @id @default(uuid()) @db.Uuid
+  type      UsageEventType
+  userId    String?        @db.Uuid
+  user      User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  country   String?
+  city      String?
+  metadata  Json?
+  createdAt DateTime       @default(now())
+
+  @@index([type, createdAt])
+  @@index([country, city])
+  @@index([userId, createdAt])
+}
