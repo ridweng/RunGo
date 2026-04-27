@@ -48,6 +48,12 @@ export class UsersController {
   async byId(@Param("id") id: string) {
     const user = await this.users.findById(id);
     if (!user) throw new NotFoundException("User not found");
-    return toAuthUser(user);
+    return {
+      ...toAuthUser(user),
+      isActive: user.isActive,
+      createdAt: user.createdAt.toISOString(),
+      updatedAt: user.updatedAt.toISOString(),
+      lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
+    };
   }
 }

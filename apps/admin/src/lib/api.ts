@@ -1,0 +1,68 @@
+import type { AdminOverviewDto, AdminUserDto, AuthResponseDto, ConquestDto, PaginatedResult, RunDto, UsageMetricDto } from "@rungo/types";
+
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+const ACCESS_KEY = "rungo_admin_access";
+const REFRESH_KEY = "rungo_admin_refresh";
+
+export const tokenStore = {
+  access: () => sessionStorage.getItem(ACCESS_KEY),
+  refresh: () => sessionStorage.getItem(REFRESH_KEY),
+  set(tokens: Pick<AuthResponseDto, "accessToken" | "refreshToken">) {
+    sessionStorage.setItem(ACCESS_KEY, tokens.accessToken);
+    sessionStorage.setItem(REFRESH_KEY, tokens.refreshToken);
+  },
+  clear() {
+    sessionStorage.removeItem(ACCESS_KEY);
+    sessionStorage.removeItem(REFRESH_KEY);
+  },
+};
+
+async function refreshAccessToken() {
+  const refreshToken = tokenStore.refresh();
+  if (!refreshToken) throw new Error("No refresh token");
+  const response = await fetch(`${API_URL}/auth/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refreshToken }),
+  });
+  if (!response.ok) throw new Error("Refresh failed");
+  const data = (await response.json()) as AuthResponseDto;
+  tokenStore.set(data);
+  return data.accessToken;
+}
+
+export async function apiFetch<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Content-Type", "application/json");
+  const token = tokenStore.access();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+
+  const response = await fetch(`${API_URL}${path}`, { ...init, headers });
+  if (response.status === 401 && retry) {
+    await refreshAccessToken();
+    return apiFetch<T>(path, init, false);
+  }
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ message: "Request failed" }));
+    throw new Error(error.message ?? "Request failed");
+  }
+  return response.json() as Promise<T>;
+}
+
+export const adminApi = {
+  login: (email: string, password: string) =>
+    apiFetch<AuthResponseDto>("/admin/login", {
+      method: "POST",
+      body: JSON.stringify({ email, password }),
+    }),
+  overview: () => apiFetch<AdminOverviewDto>("/admin/stats/overview"),
+  usageByCountry: () => apiFetch<UsageMetricDto[]>("/admin/stats/usage-by-country"),
+  usageByCity: () => apiFetch<UsageMetricDto[]>("/admin/stats/usage-by-city"),
+  users: (params: URLSearchParams) => apiFetch<PaginatedResult<AdminUserDto>>(`/admin/users/search?${params.toString()}`),
+  user: (id: string) => apiFetch<AdminUserDto>(`/users/${id}`),
+  schemas: () => apiFetch<Array<{ name: string; fields: Array<{ name: string; type: string; kind: string }> }>>("/admin/database/schemas"),
+  tables: () => apiFetch<string[]>("/admin/database/tables"),
+  table: (name: string) => apiFetch<{ tableName: string; rows: unknown[]; total: number }>(`/admin/database/tables/${name}`),
+  runs: () => apiFetch<PaginatedResult<RunDto>>("/admin/runs"),
+  conquests: () => apiFetch<PaginatedResult<ConquestDto>>("/admin/conquests"),
+};
