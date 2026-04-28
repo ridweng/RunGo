@@ -164,7 +164,7 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
               </View>
             ) : null}
             {locationError ? <Text style={styles.errorCopy}>{t("map.locationReadFailed")}</Text> : null}
-            {permissionDenied ? (
+            {permissionDenied || locationError ? (
               <Pressable style={styles.settingsButton} onPress={handleOpenSettings}>
                 <Text style={styles.settingsLabel}>{t("map.openLocationSettings")}</Text>
               </Pressable>
@@ -185,10 +185,7 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
             </View>
           ) : null}
         </Pressable>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.eyebrow}>{t("map.currentCity")}</Text>
-          <Text style={styles.city}>{currentCity ? `${currentCity.name}` : t("common.loading")}</Text>
-        </View>
+        <View style={{ flex: 1 }} />
         <View style={styles.iconRow}>
           <Pressable style={styles.iconButton} onPress={() => navigation.navigate("UserStats")}>
             <UserRound color={colors.cyan} size={22} />
@@ -200,7 +197,7 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
       </View>
       <View style={styles.bottomPanel}>
         <Text style={styles.panelTitle}>{mapVisible && nearbyTerritory ? t("map.territoryInRange", { name: nearbyTerritory.territory.name }) : t("map.territoryScanner")}</Text>
-        <Text style={styles.panelCopy}>{mapVisible ? nearbyTerritory ? t("map.scannerNearby") : t("map.scannerDefault") : t("map.gpsRequiredCopy")}</Text>
+        <Text style={styles.panelCopy}>{mapVisible ? nearbyTerritory ? t("map.scannerNearby") : t("map.scannerDefault") : locationError ? t("map.locationReadFailed") : t("map.gpsRequiredCopy")}</Text>
         {!mapVisible && !permissionDenied ? <Text style={styles.panelHint}>{t("map.locationLoadingBody")}</Text> : null}
         <Pressable
           style={[styles.startButton, (!canStartRun || starting) && styles.startButtonDisabled]}
@@ -228,8 +225,6 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
-  eyebrow: { color: colors.lime, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", fontWeight: "900" },
-  city: { color: colors.text, fontSize: 26, fontWeight: "900" },
   iconRow: { flexDirection: "row", gap: 8 },
   teamButton: {
     width: 52,
