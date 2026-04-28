@@ -169,9 +169,11 @@
     "eyebrow": "Configuración",
     "title": "Perfil de corredor",
     "username": "Usuario",
-    "city": "Ciudad",
-    "country": "País",
-    "save": "Guardar configuración",
+    "email": "Correo",
+    "emailReadOnlyHint": "El correo no se puede cambiar.",
+    "usernameRequired": "Ingresa un usuario.",
+    "loading": "Cargando perfil...",
+    "save": "Guardar cambios",
     "logout": "Cerrar sesión"
   },
   "stats": {

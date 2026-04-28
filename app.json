@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "RunGo",
+    "slug": "rungo",
+    "scheme": "rungo",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "icon": "./apps/mobile/assets/icon.png",
+    "splash": {
+      "image": "./apps/mobile/assets/splash-logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#050712"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.rungo.mobile",
+      "entitlements": {
+        "com.apple.developer.healthkit": true
+      },
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "RunGo uses your location to track runs and validate trail and territory conquests.",
+        "NSHealthShareUsageDescription": "RunGo reads workouts, running distance, heart rate, calories, steps, and route data only with your consent to enhance run summaries and avoid duplicate workout imports.",
+        "NSHealthUpdateUsageDescription": "RunGo writes completed running workouts to Apple Health only when you enable health export."
+      }
+    },
+    "android": {
+      "package": "app.rungo.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./apps/mobile/assets/adaptive-icon.png",
+        "backgroundColor": "#050712"
+      },
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "android.permission.health.READ_EXERCISE",
+        "android.permission.health.WRITE_EXERCISE",
+        "android.permission.health.READ_DISTANCE",
+        "android.permission.health.WRITE_DISTANCE",
+        "android.permission.health.READ_HEART_RATE",
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_SPEED"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "RunGo uses your location to track runs and validate trail and territory conquests."
+        }
+      ]
+    ],
+    "extra": {
+      "apiUrl": "http://localhost:3001"
+    }
+  }
+}

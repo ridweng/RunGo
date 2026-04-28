@@ -169,9 +169,11 @@
     "eyebrow": "Settings",
     "title": "Runner profile",
     "username": "Username",
-    "city": "City",
-    "country": "Country",
-    "save": "Save settings",
+    "email": "Email",
+    "emailReadOnlyHint": "Email can't be changed.",
+    "usernameRequired": "Enter a username.",
+    "loading": "Loading profile...",
+    "save": "Save changes",
     "logout": "Log out"
   },
   "stats": {

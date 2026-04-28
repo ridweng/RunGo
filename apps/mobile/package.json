@@ -9,7 +9,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "eslint \"App.tsx\" \"src/**/*.{ts,tsx}\"",
-    "test": "echo \"Mobile smoke tests are covered by typecheck\"",
+    "test": "npm run typecheck",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -37,6 +37,7 @@
     "react-native-reanimated": "~3.16.1",
     "react-native-safe-area-context": "4.12.0",
     "react-native-screens": "~4.4.0",
+    "react-native-svg": "15.15.4",
     "zod": "^3.23.8",
     "zustand": "^5.0.1"
   },

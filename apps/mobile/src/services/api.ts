@@ -51,6 +51,8 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, ret
   return response.json() as Promise<T>;
 }
 
+export type UpdateMeInput = Partial<{ username: string; teamId: string; languagePreference: "en" | "es" }>;
+
 export const api = {
   login: (email: string, password: string) =>
     apiRequest<AuthResponseDto>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }, false),
@@ -81,7 +83,7 @@ export const api = {
     apiRequest<RunDto>(`/runs/${runId}/health-metadata`, { method: "PATCH", body: JSON.stringify(input) }),
   myRuns: () => apiRequest<RunDto[]>("/runs/me"),
   myConquests: () => apiRequest<ConquestDto[]>("/conquests/me"),
-  updateMe: (input: Partial<{ username: string; country: string; city: string; teamId: string; languagePreference: "en" | "es" }>) =>
+  updateMe: (input: UpdateMeInput) =>
     apiRequest<AuthResponseDto["user"]>("/users/me", { method: "PATCH", body: JSON.stringify(input) }),
   territory: (id: string) => apiRequest<TerritoryDto>(`/territories/${id}`),
   healthStatus: () => apiRequest<HealthStatusDto>("/health/status"),
