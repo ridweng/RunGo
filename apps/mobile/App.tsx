@@ -1,5 +1,5 @@
 import "react-native-gesture-handler";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { NavigationContainer, DefaultTheme } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
@@ -17,6 +17,7 @@ import { SplashScreen } from "./src/screens/SplashScreen";
 import { TeamScreen } from "./src/screens/TeamScreen";
 import { TerritoryDetailsScreen } from "./src/screens/TerritoryDetailsScreen";
 import { UserStatsScreen } from "./src/screens/UserStatsScreen";
+import { initI18n, setAppLanguage } from "./src/i18n";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -45,12 +46,22 @@ export default function App() {
   const user = useAuthStore((state) => state.user);
   const isReady = useAuthStore((state) => state.isReady);
   const bootstrap = useAuthStore((state) => state.bootstrap);
+  const [i18nReady, setI18nReady] = useState(false);
+
+  useEffect(() => {
+    void initI18n().then(() => setI18nReady(true));
+  }, []);
 
   useEffect(() => {
     void bootstrap();
   }, [bootstrap]);
 
-  if (!isReady) return <SplashScreen />;
+  useEffect(() => {
+    if (!user?.languagePreference) return;
+    void setAppLanguage(user.languagePreference);
+  }, [user?.languagePreference]);
+
+  if (!isReady || !i18nReady) return <SplashScreen />;
 
   return (
     <QueryClientProvider client={queryClient}>

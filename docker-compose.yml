@@ -9,7 +9,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - rungo_postgres_data:/var/lib/postgresql/data
+      - ./data/postgres:/var/lib/postgresql/data
       - ./infra/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U rungo -d rungo"]
@@ -25,11 +25,19 @@ services:
       - "6379:6379"
     volumes:
       - ./infra/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - ./data/redis:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 20
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: rungo-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 
   api:
     build:
@@ -38,7 +46,7 @@ services:
     container_name: rungo-api
     environment:
       NODE_ENV: development
-      API_PORT: 3001
+      PORT: 3001
       API_PUBLIC_URL: http://localhost:3001
       DATABASE_URL: postgresql://rungo:rungo_dev_password@postgres:5432/rungo?schema=public
       REDIS_URL: redis://redis:6379
@@ -50,6 +58,20 @@ services:
       PASSWORD_PEPPER: ${PASSWORD_PEPPER:-local-dev-password-pepper}
       ADMIN_EMAIL: admin@rungo.local
       ADMIN_PASSWORD: ChangeMe123!
+      COOKIE_DOMAIN: localhost
+      SECURE_COOKIES: false
+      RATE_LIMIT_TTL: 60
+      RATE_LIMIT_MAX: 120
+      LOG_LEVEL: debug
+      ENABLE_SWAGGER: true
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_SECURE: false
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+      MAIL_FROM: no-reply@rungo.local
+      APP_PUBLIC_URL: http://localhost:3001
+      EMAIL_VERIFICATION_TOKEN_TTL_MINUTES: 60
     ports:
       - "3001:3001"
     depends_on:
@@ -57,6 +79,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     command: ["sh", "-c", "npm run db:deploy -w @rungo/api && npm run start -w @rungo/api"]
 
   admin:
@@ -65,6 +89,7 @@ services:
       dockerfile: infra/docker/admin.Dockerfile
       args:
         VITE_API_URL: http://localhost:3001
+        VITE_APP_ENV: development
     container_name: rungo-admin
     ports:
       - "5173:5173"
@@ -78,8 +103,6 @@ services:
     container_name: rungo-website
     environment:
       PUBLIC_SITE_URL: http://localhost:4321
+      PUBLIC_API_URL: http://localhost:3001
     ports:
       - "4321:4321"
-
-volumes:
-  rungo_postgres_data:

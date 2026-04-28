@@ -5,8 +5,8 @@ import { adminApi, tokenStore } from "../lib/api";
 
 export function LoginPage({ onLogin }: { onLogin: () => void }) {
   const navigate = useNavigate();
-  const [email, setEmail] = useState("admin@rungo.local");
-  const [password, setPassword] = useState("ChangeMe123!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 

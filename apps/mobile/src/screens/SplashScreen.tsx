@@ -1,12 +1,14 @@
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { useTranslation } from "react-i18next";
 import { colors } from "../theme/colors";
 
 export function SplashScreen() {
+  const { t } = useTranslation();
   return (
     <View style={styles.screen}>
       <View style={styles.mark} />
-      <Text style={styles.title}>RunGo</Text>
-      <Text style={styles.copy}>Loading city control network</Text>
+      <Text style={styles.title}>{t("common.appName")}</Text>
+      <Text style={styles.copy}>{t("splash.loadingNetwork")}</Text>
       <ActivityIndicator color={colors.lime} style={{ marginTop: 24 }} />
     </View>
   );

@@ -1,49 +1,97 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { GlassCard } from "../components/GlassCard";
+import { LanguageSelector } from "../components/LanguageSelector";
+import { PasswordField } from "../components/PasswordField";
 import { PrimaryButton } from "../components/PrimaryButton";
 import type { RootStackParamList } from "../navigation/types";
+import { api } from "../services/api";
 import { useAuthStore } from "../state/authStore";
 import { colors } from "../theme/colors";
 
 const schema = z.object({ email: z.string().email(), password: z.string().min(10) });
 
-export function LoginScreen({ navigation }: NativeStackScreenProps<RootStackParamList, "Login">) {
+export function LoginScreen({ navigation, route }: NativeStackScreenProps<RootStackParamList, "Login">) {
+  const { t } = useTranslation();
   const login = useAuthStore((state) => state.login);
   const loading = useAuthStore((state) => state.loading);
-  const [email, setEmail] = useState("alex.runner@example.com");
-  const [password, setPassword] = useState("Runner123!");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [inlineError, setInlineError] = useState("");
+
+  useEffect(() => {
+    const value = route.params?.email;
+    if (value) setEmail(value);
+  }, [route.params?.email]);
 
   async function submit() {
     const parsed = schema.safeParse({ email, password });
     if (!parsed.success) {
-      Alert.alert("Check your details", "Use a valid email and password.");
+      setInlineError(t("alerts.invalidCredentials"));
       return;
     }
+    setInlineError("");
     try {
       await login(email, password);
     } catch (error) {
-      Alert.alert("Login failed", error instanceof Error ? error.message : "Try again.");
+      const message = error instanceof Error ? error.message : "Try again.";
+      if (message.toLowerCase().includes("verification")) {
+        setNeedsVerification(true);
+        setInlineError(t("auth.verifyBeforeSignIn"));
+      } else {
+        setInlineError(t("alerts.loginFailed"));
+      }
+    }
+  }
+
+  async function resend() {
+    const parsed = z.string().email().safeParse(email);
+    if (!parsed.success) {
+      Alert.alert(t("alerts.emailRequiredTitle"), t("alerts.emailRequiredBody"));
+      return;
+    }
+    setResending(true);
+    try {
+      await api.resendVerificationEmail(email);
+      Alert.alert(t("alerts.verificationEmailSentTitle"), t("alerts.verificationEmailSentBody"));
+    } catch (error) {
+      Alert.alert(t("alerts.resendFailed"), error instanceof Error ? error.message : t("common.tryAgain"));
+    } finally {
+      setResending(false);
     }
   }
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.screen}>
       <View style={styles.hero}>
-        <Text style={styles.eyebrow}>Run the map</Text>
-        <Text style={styles.title}>RunGo</Text>
-        <Text style={styles.copy}>Claim trails, conquer territory, and move your team across the city.</Text>
+        <Text style={styles.eyebrow}>{t("auth.heroEyebrow")}</Text>
+        <Text style={styles.title}>{t("common.appName")}</Text>
+        <Text style={styles.copy}>{t("auth.heroCopy")}</Text>
       </View>
       <GlassCard>
-        <TextInput autoCapitalize="none" keyboardType="email-address" placeholder="Email" placeholderTextColor={colors.muted} style={styles.input} value={email} onChangeText={setEmail} />
-        <TextInput secureTextEntry placeholder="Password" placeholderTextColor={colors.muted} style={styles.input} value={password} onChangeText={setPassword} />
-        <PrimaryButton label="Log in" onPress={submit} loading={loading} />
+        <TextInput autoCapitalize="none" keyboardType="email-address" placeholder={t("auth.emailPlaceholder")} placeholderTextColor={colors.muted} style={styles.input} value={email} onChangeText={setEmail} />
+        <PasswordField
+          placeholder={t("auth.passwordPlaceholder")}
+          value={password}
+          onChangeText={setPassword}
+          visible={showPassword}
+          onToggle={() => setShowPassword((current) => !current)}
+          toggleLabel={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
+        />
+        {inlineError ? <Text style={styles.inlineError}>{inlineError}</Text> : null}
+        <PrimaryButton label={t("auth.login")} onPress={submit} loading={loading} />
+        {needsVerification ? <PrimaryButton label={t("auth.resendVerificationEmail")} variant="cyan" onPress={resend} loading={resending} style={{ marginTop: 12 }} /> : null}
         <Pressable onPress={() => navigation.navigate("Register")} style={styles.linkButton}>
-          <Text style={styles.link}>Create a runner account</Text>
+          <Text style={styles.link}>{t("auth.createAccount")}</Text>
         </Pressable>
       </GlassCard>
+      <LanguageSelector floating />
     </KeyboardAvoidingView>
   );
 }
@@ -70,6 +118,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     backgroundColor: "rgba(8,10,15,0.72)",
   },
+  inlineError: { color: colors.muted, fontSize: 12, marginBottom: 10 },
   linkButton: { alignItems: "center", marginTop: 14 },
   link: { color: colors.cyan, fontWeight: "700" },
 });

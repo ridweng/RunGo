@@ -1,5 +1,6 @@
 export const USER_REPOSITORY = Symbol("USER_REPOSITORY");
 export const TEAM_REPOSITORY = Symbol("TEAM_REPOSITORY");
+export const TEAM_INVITE_REPOSITORY = Symbol("TEAM_INVITE_REPOSITORY");
 export const CITY_REPOSITORY = Symbol("CITY_REPOSITORY");
 export const TRAIL_REPOSITORY = Symbol("TRAIL_REPOSITORY");
 export const TERRITORY_REPOSITORY = Symbol("TERRITORY_REPOSITORY");
@@ -12,3 +13,4 @@ export const PASSWORD_HASHER = Symbol("PASSWORD_HASHER");
 export const TOKEN_SERVICE = Symbol("TOKEN_SERVICE");
 export const CACHE_PORT = Symbol("CACHE_PORT");
 export const EXTERNAL_TRAIL_SOURCE = Symbol("EXTERNAL_TRAIL_SOURCE");
+export const MAIL_PORT = Symbol("MAIL_PORT");

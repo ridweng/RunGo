@@ -1,11 +1,13 @@
-import { Body, Controller, ForbiddenException, Get, Inject, Param, Post, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, Inject, Param, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { LoginDto } from "../../../application/dto/auth.dto";
 import { PaginationDto, UserSearchDto } from "../../../application/dto/pagination.dto";
-import { CACHE_PORT, CONQUEST_REPOSITORY, HEALTH_REPOSITORY, METRICS_REPOSITORY, RUN_REPOSITORY, USER_REPOSITORY } from "../../../application/ports/tokens";
+import { CACHE_PORT, CONQUEST_REPOSITORY, HEALTH_REPOSITORY, METRICS_REPOSITORY, RUN_REPOSITORY, TEAM_REPOSITORY, USER_REPOSITORY } from "../../../application/ports/tokens";
 import type { CachePort } from "../../../application/ports/cache";
-import type { ConquestRepositoryPort, HealthRepositoryPort, MetricsRepositoryPort, RunRepositoryPort, UserRepositoryPort } from "../../../application/ports/repositories";
+import type { ConquestRepositoryPort, HealthRepositoryPort, MetricsRepositoryPort, RunRepositoryPort, TeamRepositoryPort, UserRepositoryPort } from "../../../application/ports/repositories";
 import { LoginUserUseCase } from "../../../application/use-cases/auth.use-cases";
 import { SchemaExplorerService } from "../../../infrastructure/database/schema-explorer.service";
+import { PrismaService } from "../../../infrastructure/database/prisma/prisma.service";
+import type { RequestWithUser } from "../../../common/request-user";
 import { AdminGuard } from "../guards/admin.guard";
 import { JwtAuthGuard } from "../guards/jwt-auth.guard";
 
@@ -17,9 +19,11 @@ export class AdminController {
     @Inject(USER_REPOSITORY) private readonly users: UserRepositoryPort,
     @Inject(RUN_REPOSITORY) private readonly runs: RunRepositoryPort,
     @Inject(CONQUEST_REPOSITORY) private readonly conquests: ConquestRepositoryPort,
+    @Inject(TEAM_REPOSITORY) private readonly teams: TeamRepositoryPort,
     @Inject(HEALTH_REPOSITORY) private readonly health: HealthRepositoryPort,
     @Inject(METRICS_REPOSITORY) private readonly metrics: MetricsRepositoryPort,
     @Inject(CACHE_PORT) private readonly cache: CachePort,
+    private readonly prisma: PrismaService,
   ) {}
 
   @Post("login")
@@ -31,7 +35,8 @@ export class AdminController {
 
   @UseGuards(JwtAuthGuard, AdminGuard)
   @Get("stats/overview")
-  async overview() {
+  async overview(@Req() request: RequestWithUser) {
+    await this.recordAdminAccess(request.user);
     const cached = await this.cache.get("admin:stats:overview");
     if (cached) return cached;
     const overview = await this.metrics.overview();
@@ -66,19 +71,29 @@ export class AdminController {
 
   @UseGuards(JwtAuthGuard, AdminGuard)
   @Get("database/schemas")
-  schemas() {
+  async schemas(@Req() request: RequestWithUser) {
+    await this.recordAdminAccess(request.user);
     return this.schemaExplorer.schemas();
   }
 
   @UseGuards(JwtAuthGuard, AdminGuard)
   @Get("database/tables")
-  tables() {
+  async tables(@Req() request: RequestWithUser) {
+    await this.recordAdminAccess(request.user);
     return this.schemaExplorer.tables();
   }
 
   @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get("database/tables/:tableName/columns")
+  async tableColumns(@Req() request: RequestWithUser, @Param("tableName") tableName: string) {
+    await this.recordAdminAccess(request.user);
+    return this.schemaExplorer.tableColumns(tableName);
+  }
+
+  @UseGuards(JwtAuthGuard, AdminGuard)
   @Get("database/tables/:tableName")
-  table(@Param("tableName") tableName: string, @Query() query: PaginationDto) {
+  async table(@Req() request: RequestWithUser, @Param("tableName") tableName: string, @Query() query: PaginationDto) {
+    await this.recordAdminAccess(request.user);
     return this.schemaExplorer.tableRows(tableName, query.page, query.pageSize);
   }
 
@@ -98,6 +113,12 @@ export class AdminController {
   @Get("conquests")
   listConquests(@Query() query: PaginationDto) {
     return this.conquests.listAll(query.page, query.pageSize);
+  }
+
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get("teams")
+  teamsList() {
+    return this.teams.list();
   }
 
   @UseGuards(JwtAuthGuard, AdminGuard)
@@ -122,5 +143,27 @@ export class AdminController {
   @Get("stats/health-usage")
   healthUsage() {
     return this.health.adminOverview();
+  }
+
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get("system/status")
+  async systemStatus(@Req() request: RequestWithUser) {
+    await this.recordAdminAccess(request.user);
+    const [db, redis] = await Promise.allSettled([this.prisma.$queryRaw`SELECT 1`, this.cache.get("system:status:probe")]);
+    return {
+      api: "ok",
+      database: db.status === "fulfilled" ? "ok" : "degraded",
+      redis: redis.status === "fulfilled" ? "ok" : "degraded",
+      timestamp: new Date().toISOString(),
+    };
+  }
+
+  private async recordAdminAccess(user: RequestWithUser["user"]) {
+    await this.metrics.record({
+      type: "ADMIN_ACCESS",
+      userId: user.id,
+      country: user.country,
+      city: user.city,
+    });
   }
 }

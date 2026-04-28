@@ -68,8 +68,10 @@ enum UsageEventType {
   APP_OPEN
   LOGIN
   ADMIN_LOGIN
+  ADMIN_ACCESS
   RUN_STARTED
   RUN_COMPLETED
+  CONQUEST_CREATED
   TERRITORY_CONQUERED
   TRAIL_CONQUERED
   PROFILE_UPDATED
@@ -79,29 +81,48 @@ enum UsageEventType {
   LOGOUT
 }
 
+enum TeamInviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
 model User {
   id             String       @id @default(uuid()) @db.Uuid
   email          String       @unique
+  name           String       @default("")
   username       String       @unique
   passwordHash   String
   role           UserRole     @default(USER)
   country        String
   city           String
+  languagePreference String?
   teamId         String?      @db.Uuid
   team           Team?        @relation(fields: [teamId], references: [id], onDelete: SetNull)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   lastLoginAt    DateTime?
   isActive       Boolean      @default(true)
+  emailVerified  Boolean      @default(false)
+  emailVerifiedAt DateTime?
+  emailVerificationTokenHash String?
+  emailVerificationTokenExpiresAt DateTime?
   runs           Run[]
   conquests      Conquest[]
   refreshTokens  RefreshToken[]
   usageEvents    UsageEvent[]
   healthConnections HealthConnection[]
   healthSyncLogs HealthSyncLog[]
+  sentTeamInvites TeamInvite[] @relation("TeamInviteSender")
+  receivedTeamInvites TeamInvite[] @relation("TeamInviteRecipient")
 
   @@index([city, country])
+  @@index([country])
+  @@index([city])
+  @@index([teamId])
   @@index([role])
+  @@index([emailVerificationTokenHash])
 }
 
 model RefreshToken {
@@ -128,9 +149,36 @@ model Team {
   users       User[]
   territories Territory[] @relation("TerritoryControl")
   conquests   Conquest[]
+  invites     TeamInvite[]
 
   @@unique([name, city, country])
   @@index([city, country])
+}
+
+model TeamInvite {
+  id              String           @id @default(uuid()) @db.Uuid
+  teamId          String           @db.Uuid
+  team            Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  invitedByUserId String           @db.Uuid
+  invitedByUser   User             @relation("TeamInviteSender", fields: [invitedByUserId], references: [id], onDelete: Cascade)
+  invitedEmail    String
+  invitedUserId   String?          @db.Uuid
+  invitedUser     User?            @relation("TeamInviteRecipient", fields: [invitedUserId], references: [id], onDelete: SetNull)
+  status          TeamInviteStatus @default(PENDING)
+  tokenHash       String?
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  declinedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([teamId, invitedEmail, status])
+  @@index([teamId])
+  @@index([invitedByUserId])
+  @@index([invitedEmail])
+  @@index([invitedUserId])
+  @@index([status])
+  @@index([expiresAt])
 }
 
 model City {
@@ -210,7 +258,11 @@ model Run {
   conquests       Conquest[]
 
   @@index([userId, createdAt])
+  @@index([userId])
   @@index([cityId, status])
+  @@index([cityId])
+  @@index([status])
+  @@index([startedAt])
   @@index([externalProvider])
   @@unique([externalProvider, externalWorkoutId])
 }
@@ -229,6 +281,7 @@ model HealthConnection {
   updatedAt          DateTime       @updatedAt
 
   @@unique([userId, provider])
+  @@index([userId])
   @@index([provider])
   @@index([platform])
 }
@@ -266,8 +319,12 @@ model Conquest {
   conqueredAt DateTime  @default(now())
 
   @@index([teamId, conqueredAt])
+  @@index([teamId])
   @@index([userId, conqueredAt])
+  @@index([userId])
   @@index([cityId, conqueredAt])
+  @@index([cityId])
+  @@index([country])
   @@unique([runId, trailId])
   @@unique([runId, territoryId])
 }
@@ -283,6 +340,9 @@ model UsageEvent {
   createdAt DateTime       @default(now())
 
   @@index([type, createdAt])
+  @@index([type])
   @@index([country, city])
+  @@index([country])
+  @@index([createdAt])
   @@index([userId, createdAt])
 }

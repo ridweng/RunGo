@@ -1,4 +1,4 @@
-import type { City, Conquest, HealthConnection, HealthSyncLog, Run, Team, Territory, Trail, User } from "@prisma/client";
+import type { City, Conquest, HealthConnection, HealthSyncLog, Run, Team, TeamInvite, Territory, Trail, User } from "@prisma/client";
 import type {
   AdminUserDto,
   CityDto,
@@ -21,25 +21,33 @@ import type { RunEntity } from "../../domain/entities/run.entity";
 export const toUserEntity = (user: User): UserEntity => ({
   id: user.id,
   email: user.email,
+  name: user.name,
   username: user.username,
   passwordHash: user.passwordHash,
   role: user.role,
   country: user.country,
   city: user.city,
+  languagePreference: (user.languagePreference as "en" | "es" | null) ?? null,
   teamId: user.teamId,
   createdAt: user.createdAt,
   updatedAt: user.updatedAt,
   lastLoginAt: user.lastLoginAt,
   isActive: user.isActive,
+  emailVerified: user.emailVerified,
+  emailVerifiedAt: user.emailVerifiedAt,
+  emailVerificationTokenHash: user.emailVerificationTokenHash,
+  emailVerificationTokenExpiresAt: user.emailVerificationTokenExpiresAt,
 });
 
 export const toAdminUserDto = (user: User): AdminUserDto => ({
   id: user.id,
   email: user.email,
+  name: user.name,
   username: user.username,
   role: user.role,
   country: user.country,
   city: user.city,
+  languagePreference: (user.languagePreference as "en" | "es" | null) ?? null,
   teamId: user.teamId,
   isActive: user.isActive,
   createdAt: user.createdAt.toISOString(),
@@ -174,4 +182,25 @@ export const toHealthSyncLogDto = (log: HealthSyncLog): HealthSyncLogDto => ({
   status: log.status,
   message: log.message,
   createdAt: log.createdAt.toISOString(),
+});
+
+export const toTeamInviteDto = (
+  invite: TeamInvite & {
+    team: Team;
+    invitedByUser: Pick<User, "id" | "name" | "username">;
+  },
+) => ({
+  id: invite.id,
+  teamId: invite.teamId,
+  teamName: invite.team.name,
+  teamColor: invite.team.color,
+  invitedByUserId: invite.invitedByUserId,
+  invitedByName: invite.invitedByUser.name || invite.invitedByUser.username,
+  invitedEmail: invite.invitedEmail,
+  invitedUserId: invite.invitedUserId,
+  status: invite.status,
+  expiresAt: invite.expiresAt.toISOString(),
+  acceptedAt: invite.acceptedAt?.toISOString() ?? null,
+  declinedAt: invite.declinedAt?.toISOString() ?? null,
+  createdAt: invite.createdAt.toISOString(),
 });

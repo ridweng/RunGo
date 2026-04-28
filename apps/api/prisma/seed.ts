@@ -3,6 +3,8 @@ import argon2 from "argon2";
 
 const prisma = new PrismaClient();
 const pepper = process.env.PASSWORD_PEPPER ?? "local-dev-pepper-change-me";
+const seedMode = process.env.SEED_MODE ?? "append";
+const nodeEnv = process.env.NODE_ENV ?? "development";
 
 const hashPassword = (password: string) => argon2.hash(`${password}${pepper}`);
 
@@ -17,17 +19,32 @@ const polygon = (coordinates: [number, number][]) => ({
 });
 
 async function main() {
-  await prisma.usageEvent.deleteMany();
-  await prisma.healthSyncLog.deleteMany();
-  await prisma.healthConnection.deleteMany();
-  await prisma.conquest.deleteMany();
-  await prisma.run.deleteMany();
-  await prisma.refreshToken.deleteMany();
-  await prisma.user.deleteMany();
-  await prisma.territory.deleteMany();
-  await prisma.trail.deleteMany();
-  await prisma.team.deleteMany();
-  await prisma.city.deleteMany();
+  if (nodeEnv === "production" && process.env.ALLOW_PRODUCTION_SEED !== "true") {
+    throw new Error("Refusing to run seed in production without ALLOW_PRODUCTION_SEED=true.");
+  }
+
+  if (seedMode === "reset") {
+    if (nodeEnv === "production") {
+      throw new Error("SEED_MODE=reset is blocked in production.");
+    }
+    await prisma.usageEvent.deleteMany();
+    await prisma.healthSyncLog.deleteMany();
+    await prisma.healthConnection.deleteMany();
+    await prisma.conquest.deleteMany();
+    await prisma.run.deleteMany();
+    await prisma.refreshToken.deleteMany();
+    await prisma.user.deleteMany();
+    await prisma.territory.deleteMany();
+    await prisma.trail.deleteMany();
+    await prisma.team.deleteMany();
+    await prisma.city.deleteMany();
+  } else {
+    const existingCities = await prisma.city.count();
+    if (existingCities > 0) {
+      console.info("Seed skipped: database already contains city records. Use SEED_MODE=reset in development to rebuild fixtures.");
+      return;
+    }
+  }
 
   const london = await prisma.city.create({
     data: {
@@ -68,34 +85,43 @@ async function main() {
     prisma.user.create({
       data: {
         email: process.env.ADMIN_EMAIL ?? "admin@rungo.local",
+        name: "RunGo Admin",
         username: "admin",
         passwordHash: await hashPassword(process.env.ADMIN_PASSWORD ?? "ChangeMe123!"),
         role: "ADMIN",
         country: "United Kingdom",
         city: "London",
         teamId: neonStriders.id,
+        emailVerified: true,
+        emailVerifiedAt: new Date(),
         lastLoginAt: new Date(),
       },
     }),
     prisma.user.create({
       data: {
         email: "alex.runner@example.com",
+        name: "Alex Morgan",
         username: "alexrunner",
         passwordHash: await hashPassword("Runner123!"),
         country: "United Kingdom",
         city: "London",
         teamId: neonStriders.id,
+        emailVerified: true,
+        emailVerifiedAt: new Date(),
         lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 8),
       },
     }),
     prisma.user.create({
       data: {
         email: "sofia.runner@example.com",
+        name: "Sofia Reyes",
         username: "sofiaruns",
         passwordHash: await hashPassword("Runner123!"),
         country: "Chile",
         city: "Santiago",
         teamId: andesVolt.id,
+        emailVerified: true,
+        emailVerifiedAt: new Date(),
         lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 30),
       },
     }),

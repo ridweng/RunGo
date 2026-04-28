@@ -47,14 +47,40 @@ export type AuthResponseDto = AuthTokens & {
   user: AuthUser;
 };
 
+export type RegistrationResponseDto = {
+  status: "verification_required";
+  message: string;
+  email: string;
+};
+
 export type AuthUser = {
   id: UUID;
   email: string;
+  name: string;
   username: string;
   role: UserRole;
   country: string;
   city: string;
+  languagePreference: "en" | "es" | null;
   teamId: UUID | null;
+};
+
+export type TeamInviteStatus = "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED";
+
+export type TeamInviteDto = {
+  id: UUID;
+  teamId: UUID;
+  teamName: string;
+  teamColor: string;
+  invitedByUserId: UUID;
+  invitedByName: string;
+  invitedEmail: string;
+  invitedUserId: UUID | null;
+  status: TeamInviteStatus;
+  expiresAt: string;
+  acceptedAt: string | null;
+  declinedAt: string | null;
+  createdAt: string;
 };
 
 export type CityDto = {

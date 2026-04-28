@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { AuthUser } from "@rungo/types";
+import type { AuthUser, RegistrationResponseDto } from "@rungo/types";
 import { api } from "../services/api";
 import { tokenStorage } from "../services/tokenStorage";
 
@@ -9,7 +9,7 @@ type AuthState = {
   loading: boolean;
   bootstrap: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
-  register: (input: { email: string; password: string; username: string; country: string; city: string }) => Promise<void>;
+  register: (input: { name: string; email: string; password: string; confirmPassword: string; country: string; city: string }) => Promise<RegistrationResponseDto>;
   updateUser: (user: AuthUser) => void;
   logout: () => Promise<void>;
 };
@@ -41,8 +41,9 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ loading: true });
     try {
       const response = await api.register(input);
-      await tokenStorage.set(response.accessToken, response.refreshToken);
-      set({ user: response.user });
+      await tokenStorage.clear();
+      set({ user: null });
+      return response;
     } finally {
       set({ loading: false });
     }
@@ -51,6 +52,11 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ user });
   },
   async logout() {
+    try {
+      await api.logout();
+    } catch {
+      // Local logout remains best-effort if network/session is unavailable.
+    }
     await tokenStorage.clear();
     set({ user: null });
   },

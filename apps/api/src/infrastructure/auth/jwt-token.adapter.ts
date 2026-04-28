@@ -25,11 +25,13 @@ export class JwtTokenAdapter implements TokenServicePort {
       {
         sub: user.id,
         email: user.email,
+        name: user.name,
         username: user.username,
         role: user.role,
         teamId: user.teamId,
         city: user.city,
         country: user.country,
+        languagePreference: user.languagePreference,
       },
       {
         secret: this.config.getOrThrow<string>("JWT_ACCESS_SECRET"),

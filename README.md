@@ -1,92 +1,126 @@
 # RunGo
 
-RunGo is a running territory-conquest product: a React Native mobile app, NestJS API, PostgreSQL database, Redis cache/session layer, internal admin dashboard, and static SEO marketing site in one monorepo.
+RunGo is a territory-conquest running platform with a React Native/Expo mobile app, NestJS API, PostgreSQL + Prisma, Redis, React admin dashboard, and Astro marketing website in one monorepo.
+
+## Product Summary
+
+- GPS running app with city trails and territory conquest
+- Team competition and leaderboard mechanics
+- Admin operations dashboard
+- Health integration abstraction (Apple Health / Health Connect / mock)
+- SEO-focused static website
+
+## Architecture Summary
+
+- `apps/api`: NestJS API with hexagonal layering (`domain` / `application` / `infrastructure` / `interfaces`)
+- `apps/mobile`: Expo app with secure token storage and map-first run flows
+- `apps/admin`: Vite React admin SPA using TanStack Query + Recharts
+- `apps/website`: Astro static site with canonical/meta setup
+- `packages/config`: shared Zod env schemas
+- `packages/shared`: geo and health abstraction helpers
+- `packages/types`: shared contracts
 
 ## Project Structure
 
 ```text
 apps/
-  api/       NestJS API with Prisma, Redis, JWT auth, and hexagonal boundaries
-  admin/     Vite React admin dashboard with metrics, users, charts, and schema explorer
-  mobile/    Expo React Native app with secure token storage, GPS tracking, and maps
-  website/   Astro static marketing website with SEO pages
+  api/
+  admin/
+  mobile/
+  website/
 packages/
-  config/    Shared environment schemas and constants
-  shared/    Pure GPS/GeoJSON helpers
-  types/     Shared DTO and domain contract types
+  config/
+  shared/
+  types/
 infra/
-  docker/    Dockerfiles
-  postgres/  Postgres init
-  redis/     Redis config
-docs/        Architecture, security, API, and import notes
+  docker/
+  postgres/
+  redis/
+docs/
 ```
 
 ## Prerequisites
 
 - Node.js 20+
 - npm 10+
-- Docker Desktop or a local PostgreSQL 16 and Redis 7
-- Expo tooling for mobile development
+- Docker Desktop (recommended for local PostgreSQL + Redis)
+- Expo CLI / device simulators for mobile
 
-## Environment
+## Environment Setup
 
-Copy `.env.example` to `.env` for local development and replace every secret-like value:
+Use the examples and create your local `.env`:
 
 ```sh
 cp .env.example .env
+cp apps/api/.env.example apps/api/.env
+cp apps/admin/.env.example apps/admin/.env
+cp apps/mobile/.env.example apps/mobile/.env
+cp apps/website/.env.example apps/website/.env
 ```
 
-Required API variables:
+Production template: `.env.production.example`.
 
-- `DATABASE_URL`
-- `REDIS_URL`
-- `JWT_ACCESS_SECRET`
-- `JWT_REFRESH_SECRET`
-- `JWT_ACCESS_TTL`
-- `JWT_REFRESH_TTL`
-- `PASSWORD_PEPPER`
-- `API_CORS_ORIGINS`
-- `ADMIN_EMAIL`
-- `ADMIN_PASSWORD`
+Do not commit real secrets.
 
-Client variables:
-
-- `VITE_API_URL`
-- `PUBLIC_SITE_URL`
-- `EXPO_PUBLIC_API_URL`
-
-Do not commit `.env`; only `.env.example` belongs in source control.
-
-## Install
+## Installation
 
 ```sh
 npm install
 ```
 
-## Local Infrastructure
-
-```sh
-docker compose up postgres redis
-```
-
-Or run everything with Docker:
+## Docker Local Setup
 
 ```sh
 docker compose up --build
 ```
 
-The API container runs `prisma migrate deploy` on startup. Seed data is manual so local data is not overwritten unexpectedly.
+Or just dependencies:
 
-## Database Migrations
+```sh
+docker compose up postgres redis
+```
+
+### Docker + Shared Data Folder Workflow
+
+RunGo now persists Docker database/cache data under repo-local folders:
+- `./data/postgres`
+- `./data/redis`
+
+Commands:
+
+```sh
+mkdir -p data/postgres data/redis
+docker compose up -d postgres redis
+docker compose run --rm api npm run db:deploy -w @rungo/api
+docker compose run --rm api npm run db:seed -w @rungo/api
+docker compose up -d api admin website
+docker compose ps
+```
+
+Mailpit is included for local email verification:
+- SMTP: `localhost:1025`
+- Web UI: `http://localhost:8025`
+- Compose service: `mailpit`
+
+Stop while keeping data:
+
+```sh
+docker compose down
+```
+
+Reset data:
+
+```sh
+docker compose down
+rm -rf data/postgres data/redis
+mkdir -p data/postgres data/redis
+```
+
+## Database Migration
 
 ```sh
 npm run db:migrate
-```
-
-For deployed/container environments:
-
-```sh
-npm run db:deploy -w @rungo/api
+npm run db:deploy
 ```
 
 ## Seed Data
@@ -95,73 +129,148 @@ npm run db:deploy -w @rungo/api
 npm run db:seed
 ```
 
-Seed includes:
+Seed behavior:
+- default `SEED_MODE=append` (safe, skips when data exists)
+- use `SEED_MODE=reset` for development rebuilds only
 
-- Admin user: `admin@rungo.local` / `ChangeMe123!`
-- Example runners: `alex.runner@example.com` and `sofia.runner@example.com`
-- London and Santiago
-- Four teams
-- Example trails, territories, runs, conquests, and usage events
-
-## Run the API
+## Run Services
 
 ```sh
 npm run dev:api
-```
-
-API: `http://localhost:3001`
-Swagger docs: `http://localhost:3001/docs`
-System health check: `http://localhost:3001/system/health`
-
-## Run the Admin Dashboard
-
-```sh
 npm run dev:admin
-```
-
-Admin dashboard: `http://localhost:5173`
-
-## Run the Website
-
-```sh
 npm run dev:website
-```
-
-Marketing website: `http://localhost:4321`
-
-## Run the Mobile App
-
-```sh
 npm run dev:mobile
 ```
 
-For Android emulator, set `EXPO_PUBLIC_API_URL=http://10.0.2.2:3001`. For iOS simulator on the same machine, `http://localhost:3001` is usually fine.
+Defaults:
+- API: `http://localhost:3001`
+- Admin: `http://localhost:5173`
+- Website: `http://localhost:4321`
+- Mailpit: `http://localhost:8025`
 
-## Quality Commands
+## Local Email Verification
+
+New mobile app registrations require `name`, `email`, `password`, and `confirmPassword`. The API validates email format, required name, password strength, password confirmation, and duplicate email addresses. Registration creates an unverified account and sends a verification email through Mailpit. The API stores only a hash of the verification token.
+
+Local flow:
 
 ```sh
-npm run typecheck
+docker compose up -d mailpit postgres redis api
+```
+
+1. Register in the mobile app.
+2. Open `http://localhost:8025`.
+3. Open the “Verify your RunGo email” message.
+4. Click the “Confirm email” link.
+5. A themed browser confirmation page opens and auto-closes after 10 seconds (or shows fallback text if tab closing is blocked).
+6. Return to the mobile app and use “I verified my email” or wait for automatic verification polling.
+
+Required SMTP env vars:
+
+```text
+SMTP_HOST=mailpit
+SMTP_PORT=1025
+SMTP_SECURE=false
+SMTP_USER=
+SMTP_PASSWORD=
+MAIL_FROM=no-reply@rungo.local
+APP_PUBLIC_URL=http://localhost:3001
+EMAIL_VERIFICATION_TOKEN_TTL_MINUTES=60
+```
+
+Production should replace Mailpit with a real transactional provider and domain-authenticated sender records.
+
+Verification endpoints:
+- `GET /auth/verify-email?token=...` verifies and renders a themed browser result page
+- `GET /auth/email-verification-status?email=...` returns `{ "verified": boolean }`
+- `POST /auth/resend-verification-email`
+
+## Team Invites and Map Conquest
+
+Authenticated users can send team invitations from the mobile team screen. Invites are sent by email, stored with pending/accepted/declined state, and attached to a matching user if that email signs up later. Pending received invites show as a badge on the top-left team button in the map view.
+
+The mobile map shows current location, a visible 100m conquest radius, team-colored territories, and nearby eligible zones. The client only surfaces eligibility and starts the run flow; the API still validates conquests from the submitted GPS trace before creating territory or trail conquests.
+
+## Mobile Simulator with Dockerized API
+
+Keep Docker API running on `localhost:3001`, then:
+
+Android emulator:
+
+```sh
+cd apps/mobile
+EXPO_PUBLIC_API_URL=http://10.0.2.2:3001 EXPO_PUBLIC_APP_ENV=development npx expo start --android
+```
+
+iOS simulator:
+
+```sh
+cd apps/mobile
+EXPO_PUBLIC_API_URL=http://localhost:3001 EXPO_PUBLIC_APP_ENV=development npx expo start --ios
+```
+
+## Mobile Languages
+
+RunGo mobile supports:
+- English (`en`)
+- Spanish (`es`)
+
+Language detection priority on first launch:
+1. Saved user preference
+2. GPS country mapping (if location permission is granted and resolved quickly)
+3. Device locale (`es*` -> Spanish, `en*` -> English)
+4. English fallback
+
+Translation files live at:
+- `apps/mobile/src/i18n/locales/en.json`
+- `apps/mobile/src/i18n/locales/es.json`
+
+To add a new language:
+1. Add a new locale JSON in `apps/mobile/src/i18n/locales/`.
+2. Register it in `apps/mobile/src/i18n/index.ts`.
+3. Extend detection/typing in `apps/mobile/src/i18n/detection.ts`.
+4. Add language option(s) in `LanguageSelector`.
+
+## Health / Wearable Notes
+
+- iOS: Apple HealthKit requires native setup (Expo prebuild/custom dev client)
+- Android: Health Connect requires installed Health Connect app and native permissions
+- App remains functional when health integrations are unavailable
+
+See `docs/mobile-release.md`.
+
+## Testing and Quality Gates
+
+```sh
 npm run lint
+npm run typecheck
 npm run test
 npm run build
 ```
 
+CI runs install + lint + typecheck + test + build via `.github/workflows/ci.yml`.
+
+## Deployment Overview
+
+See:
+- `docs/deployment.md`
+- `docs/operations.md`
+- `docs/security.md`
+
 ## Security Notes
 
-- Passwords are hashed with argon2 and a server-side pepper.
-- JWT access tokens are short-lived; refresh tokens are stored hashed and rotated.
-- Mobile tokens are stored with Expo SecureStore.
-- Apple Health / Health Connect data is opt-in, provider-scoped, and stored only as summarized run metadata.
-- Admin dashboard tokens use session storage for reduced persistence in local SPA mode.
-- Helmet, CORS allow-listing, validation pipes, Prisma ORM, and throttling are enabled in the API.
-- Redis is used for caching city/map/admin metric data and can be extended for distributed rate-limit/session concerns.
-- Do not use the Docker Compose development defaults in production. Set strong secrets and managed TLS.
+- Argon2 password hashing + server-side pepper
+- Refresh token rotation with hashed storage
+- Role guards for admin endpoints
+- Env validation (Zod) with production safety checks
+- Request IDs, structured request logs, readiness checks
 
 ## Known Limitations
 
-- GPS validation is intentionally simple: near-path vertex matching plus polygon containment. It is isolated in `GpsConquestPolicy` for future map matching and anti-cheat work.
-- GeoJSON is stored as JSONB. PostGIS can be added later without changing domain use cases.
-- The website uses local static visual treatments and app-preview placeholders.
-- Mobile native folders are generated by Expo and ignored by Git.
-- The admin dashboard is a SPA. Production deployments should prefer secure, HttpOnly cookie auth at the API edge.
-- Native Apple HealthKit and Android Health Connect require Expo prebuild/custom development clients or bare native builds with the documented entitlements/permissions.
+- GPS anti-cheat is baseline (not full map matching)
+- Health imports are abstraction-ready; production native rollout still requires platform provisioning and testing
+- Legal pages on website are placeholders
+
+## Production Checklist
+
+Use `docs/production-readiness-audit.md` as the release checklist and tracking document.

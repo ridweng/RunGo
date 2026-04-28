@@ -20,4 +20,9 @@ export class UpdateMeDto {
   @IsOptional()
   @IsUUID()
   teamId?: string;
+
+  @IsOptional()
+  @IsString()
+  @Matches(/^(en|es)$/)
+  languagePreference?: "en" | "es";
 }

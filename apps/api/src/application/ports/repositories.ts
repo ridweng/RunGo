@@ -13,6 +13,7 @@ import type {
   PaginatedResult,
   RunDto,
   TeamDto,
+  TeamInviteDto,
   TeamLeaderboardDto,
   TerritoryDto,
   TrailDto,
@@ -26,11 +27,16 @@ import type { RunEntity } from "../../domain/entities/run.entity";
 
 export type CreateUserInput = {
   email: string;
+  name: string;
   username: string;
   passwordHash: string;
   country: string;
   city: string;
+  languagePreference?: "en" | "es" | null;
   teamId?: UUID | null;
+  emailVerified?: boolean;
+  emailVerificationTokenHash?: string | null;
+  emailVerificationTokenExpiresAt?: Date | null;
 };
 
 export type UserSearchInput = {
@@ -45,16 +51,31 @@ export type UserSearchInput = {
 export interface UserRepositoryPort {
   create(input: CreateUserInput): Promise<UserEntity>;
   findByEmail(email: string): Promise<UserEntity | null>;
+  findByEmailVerificationTokenHash(tokenHash: string): Promise<UserEntity | null>;
   findById(id: UUID): Promise<UserEntity | null>;
   updateLastLogin(id: UUID): Promise<void>;
-  updateProfile(id: UUID, input: Partial<Pick<UserEntity, "username" | "city" | "country" | "teamId">>): Promise<AuthUser>;
+  setEmailVerificationToken(id: UUID, tokenHash: string, expiresAt: Date): Promise<void>;
+  markEmailVerified(id: UUID): Promise<UserEntity>;
+  attachPendingInvites(email: string, userId: UUID): Promise<void>;
+  updateProfile(id: UUID, input: Partial<Pick<UserEntity, "username" | "city" | "country" | "teamId" | "languagePreference">>): Promise<AuthUser>;
   search(input: UserSearchInput): Promise<PaginatedResult<AdminUserDto>>;
 }
 
 export interface TeamRepositoryPort {
   list(): Promise<TeamDto[]>;
+  findById(id: UUID): Promise<TeamDto | null>;
   findDefault(city: string, country: string): Promise<TeamDto | null>;
   leaderboard(): Promise<TeamLeaderboardDto[]>;
+}
+
+export interface TeamInviteRepositoryPort {
+  create(input: { teamId: UUID; invitedByUserId: UUID; invitedEmail: string; invitedUserId?: UUID | null; expiresAt: Date; tokenHash?: string | null }): Promise<TeamInviteDto>;
+  findActivePending(teamId: UUID, invitedEmail: string): Promise<TeamInviteDto | null>;
+  listSent(userId: UUID): Promise<TeamInviteDto[]>;
+  listReceived(email: string, userId: UUID): Promise<TeamInviteDto[]>;
+  findPendingForUser(id: UUID, email: string, userId: UUID): Promise<TeamInviteDto | null>;
+  accept(id: UUID, userId: UUID): Promise<TeamInviteDto>;
+  decline(id: UUID, userId: UUID): Promise<TeamInviteDto>;
 }
 
 export interface CityRepositoryPort {
@@ -158,6 +179,8 @@ export interface MetricsRepositoryPort {
       | "HEALTH_CONNECTED"
       | "HEALTH_DISCONNECTED"
       | "HEALTH_SYNCED"
+      | "CONQUEST_CREATED"
+      | "ADMIN_ACCESS"
       | "LOGOUT";
     userId?: UUID | undefined;
     country?: string | undefined;

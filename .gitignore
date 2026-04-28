@@ -15,12 +15,16 @@ coverage/
 *.log
 logs/
 tmp/
+data/**
+!data/.gitkeep
 .DS_Store
 
 # Environment files
 .env
 .env.*
 !.env.example
+!.env.production.example
+!apps/**/.env.example
 
 # Prisma
 apps/api/prisma/dev.db

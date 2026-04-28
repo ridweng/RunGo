@@ -3,7 +3,9 @@ import { Alert, StyleSheet, Text, View } from "react-native";
 import * as Location from "expo-location";
 import MapView, { Polyline } from "react-native-maps";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useTranslation } from "react-i18next";
 import { calculateAveragePaceSecondsPerKm, calculateTraceDistanceMeters, formatPace } from "@rungo/shared";
+import { CenterCloseButton } from "../components/CenterCloseButton";
 import { PrimaryButton } from "../components/PrimaryButton";
 import type { RootStackParamList } from "../navigation/types";
 import { api } from "../services/api";
@@ -14,11 +16,13 @@ import { colors } from "../theme/colors";
 import { formatDistance, formatDuration } from "../utils/format";
 
 export function RunTrackingScreen({ navigation }: NativeStackScreenProps<RootStackParamList, "RunTracking">) {
+  const { t } = useTranslation();
   const activeRun = useRunStore((state) => state.activeRun);
   const trace = useRunStore((state) => state.trace);
   const addPoint = useRunStore((state) => state.addPoint);
   const setSummary = useRunStore((state) => state.setSummary);
   const setActiveRun = useRunStore((state) => state.setActiveRun);
+  const resetTrace = useRunStore((state) => state.resetTrace);
   const [elapsed, setElapsed] = useState(0);
   const [finishing, setFinishing] = useState(false);
 
@@ -38,7 +42,7 @@ export function RunTrackingScreen({ navigation }: NativeStackScreenProps<RootSta
     async function watch() {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== "granted") {
-        Alert.alert("Location required", "RunGo needs location permission to track a run.");
+        Alert.alert(t("alerts.locationRequired"), t("alerts.locationPermissionNeeded"));
         return;
       }
       subscription = await Location.watchPositionAsync(
@@ -72,7 +76,7 @@ export function RunTrackingScreen({ navigation }: NativeStackScreenProps<RootSta
   async function finish() {
     if (!activeRun) return;
     if (trace.length < 2) {
-      Alert.alert("Keep moving", "RunGo needs at least two GPS points before finishing.");
+      Alert.alert(t("alerts.finishNeedsTraceTitle"), t("alerts.finishNeedsTraceBody"));
       return;
     }
     setFinishing(true);
@@ -120,12 +124,23 @@ export function RunTrackingScreen({ navigation }: NativeStackScreenProps<RootSta
       }
       setSummary(summary);
       setActiveRun(null);
+      resetTrace();
       navigation.replace("RunSummary");
     } catch (error) {
-      Alert.alert("Finish failed", error instanceof Error ? error.message : "Try again.");
+      Alert.alert(t("alerts.finishFailed"), error instanceof Error ? error.message : t("common.tryAgain"));
     } finally {
       setFinishing(false);
     }
+  }
+
+  function cancelRun() {
+    setActiveRun(null);
+    resetTrace();
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+    navigation.replace("MainMap");
   }
 
   const last = trace[trace.length - 1];
@@ -141,18 +156,19 @@ export function RunTrackingScreen({ navigation }: NativeStackScreenProps<RootSta
         </MapView>
       ) : (
         <View style={styles.waiting}>
-          <Text style={styles.waitingTitle}>Finding GPS signal</Text>
-          <Text style={styles.waitingCopy}>Move outdoors for best conquest validation.</Text>
+          <Text style={styles.waitingTitle}>{t("runTracking.findingGpsTitle")}</Text>
+          <Text style={styles.waitingCopy}>{t("runTracking.findingGpsBody")}</Text>
         </View>
       )}
       <View style={styles.metrics}>
-        <Metric label="Distance" value={formatDistance(distance)} />
-        <Metric label="Duration" value={formatDuration(elapsed)} />
-        <Metric label="Pace" value={pace} />
+        <Metric label={t("runTracking.distance")} value={formatDistance(distance)} />
+        <Metric label={t("runTracking.duration")} value={formatDuration(elapsed)} />
+        <Metric label={t("runTracking.pace")} value={pace} />
       </View>
       <View style={styles.finish}>
-        <PrimaryButton label="Stop and Finish Run" variant="rose" loading={finishing} onPress={finish} />
+        <PrimaryButton label={t("runTracking.stopAndFinish")} variant="rose" loading={finishing} onPress={finish} />
       </View>
+      <CenterCloseButton label={t("common.cancel")} onPress={cancelRun} bottom={16} />
     </View>
   );
 }
@@ -189,5 +205,5 @@ const styles = StyleSheet.create({
   },
   metricValue: { color: colors.text, fontSize: 20, fontWeight: "900" },
   metricLabel: { color: colors.muted, fontSize: 12 },
-  finish: { position: "absolute", left: 16, right: 16, bottom: 28 },
+  finish: { position: "absolute", left: 16, right: 16, bottom: 92 },
 });

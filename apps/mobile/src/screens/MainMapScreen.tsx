@@ -1,22 +1,30 @@
-import { useMemo, useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
-import MapView, { Marker, Polygon, Polyline } from "react-native-maps";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import MapView, { Circle, Marker, Polygon, Polyline } from "react-native-maps";
 import { useQuery } from "@tanstack/react-query";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Settings, Trophy, UserRound } from "lucide-react-native";
+import { useTranslation } from "react-i18next";
+import { LocateFixed, Settings, Trophy, UserRound } from "lucide-react-native";
+import { useFocusEffect } from "@react-navigation/native";
 import { api } from "../services/api";
 import { useAuthStore } from "../state/authStore";
 import { useRunStore } from "../state/runStore";
 import { colors } from "../theme/colors";
 import type { RootStackParamList } from "../navigation/types";
+import { useGpsAccess } from "../hooks/useGpsAccess";
 
 const toLatLng = ([longitude, latitude]: [number, number]) => ({ latitude, longitude });
+const CONQUEST_RADIUS_METERS = 100;
 
 export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackParamList, "MainMap">) {
+  const { t } = useTranslation();
   const user = useAuthStore((state) => state.user);
   const setActiveRun = useRunStore((state) => state.setActiveRun);
   const resetTrace = useRunStore((state) => state.resetTrace);
   const [starting, setStarting] = useState(false);
+  const mapRef = useRef<MapView | null>(null);
+  const centeredOnceRef = useRef(false);
+  const { permission, permissionLoading, location, locationLoading, locationError, requestPermission, refreshPermission, openLocationSettings, hasGpsPermission } = useGpsAccess();
   const cities = useQuery({ queryKey: ["cities"], queryFn: api.cities });
   const currentCity = useMemo(
     () => cities.data?.find((city) => city.name.toLowerCase() === user?.city.toLowerCase()) ?? cities.data?.[0],
@@ -25,10 +33,66 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
   const trails = useQuery({ queryKey: ["trails", currentCity?.id], queryFn: () => api.trails(currentCity!.id), enabled: Boolean(currentCity) });
   const territories = useQuery({ queryKey: ["territories", currentCity?.id], queryFn: () => api.territories(currentCity!.id), enabled: Boolean(currentCity) });
   const teams = useQuery({ queryKey: ["teams"], queryFn: api.teams });
+  const receivedInvites = useQuery({ queryKey: ["team-invites", "received"], queryFn: api.receivedTeamInvites });
   const teamColors = new Map((teams.data ?? []).map((team) => [team.teamId, team.color]));
+  const currentTeam = teams.data?.find((team) => team.teamId === user?.teamId);
+  const pendingInviteCount = receivedInvites.data?.filter((invite) => invite.status === "PENDING").length ?? 0;
+  const permissionDenied = permission ? permission.status !== "granted" : false;
+  const activeCity = currentCity ?? null;
+  const mapVisible = hasGpsPermission && Boolean(location) && Boolean(currentCity);
+  const canStartRun = Boolean(currentCity) && hasGpsPermission && Boolean(location) && !starting;
+  const nearbyTerritory = useMemo(() => {
+    if (!location || !territories.data) return null;
+    return territories.data
+      .map((territory) => ({ territory, distance: distanceMeters(location, polygonCenter(territory.geoJsonPolygon.coordinates[0] ?? [])) }))
+      .filter((item) => item.distance <= CONQUEST_RADIUS_METERS && item.territory.controlledByTeamId !== user?.teamId)
+      .sort((a, b) => a.distance - b.distance)[0] ?? null;
+  }, [location, territories.data, user?.teamId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refreshPermission(false);
+    }, [refreshPermission]),
+  );
+
+  useEffect(() => {
+    if (!location || !mapVisible || centeredOnceRef.current) return;
+    mapRef.current?.animateToRegion(
+      {
+        latitude: location.latitude,
+        longitude: location.longitude,
+        latitudeDelta: 0.025,
+        longitudeDelta: 0.025,
+      },
+      350,
+    );
+    centeredOnceRef.current = true;
+  }, [location, mapVisible]);
+
+  useEffect(() => {
+    if (!hasGpsPermission) {
+      centeredOnceRef.current = false;
+      return;
+    }
+    centeredOnceRef.current = false;
+  }, [hasGpsPermission]);
 
   async function startRun() {
-    if (!currentCity) return;
+    if (starting) return;
+    if (!currentCity) {
+      Alert.alert(t("alerts.startRunFailed"), t("map.locationLoadingBody"));
+      return;
+    }
+    if (!canStartRun) {
+      if (!hasGpsPermission) {
+        Alert.alert(t("alerts.locationRequired"), t("map.locationRequiredBody"));
+      } else if (!location) {
+        Alert.alert(t("alerts.locationRequired"), t("map.locationLoadingBody"));
+      } else {
+        Alert.alert(t("alerts.locationRequired"), t("map.locationRequiredBody"));
+      }
+      return;
+    }
     setStarting(true);
     try {
       const run = await api.startRun(currentCity.id);
@@ -36,26 +100,37 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
       resetTrace();
       navigation.navigate("RunTracking");
     } catch (error) {
-      Alert.alert("Could not start run", error instanceof Error ? error.message : "Try again.");
+      Alert.alert(t("alerts.startRunFailed"), error instanceof Error ? error.message : t("common.tryAgain"));
     } finally {
       setStarting(false);
     }
   }
 
+  async function handleOpenSettings() {
+    const opened = await openLocationSettings();
+    if (!opened) {
+      Alert.alert(t("map.locationSettingsUnavailableTitle"), t("map.locationSettingsUnavailableBody"));
+    }
+  }
+
   return (
     <View style={styles.screen}>
-      {currentCity ? (
+      {mapVisible && activeCity ? (
         <MapView
+          ref={mapRef}
           style={StyleSheet.absoluteFillObject}
           customMapStyle={darkMapStyle}
+          showsUserLocation
           initialRegion={{
-            latitude: currentCity.latitude,
-            longitude: currentCity.longitude,
-            latitudeDelta: 0.08,
-            longitudeDelta: 0.08,
+            latitude: location!.latitude,
+            longitude: location!.longitude,
+            latitudeDelta: 0.025,
+            longitudeDelta: 0.025,
           }}
         >
-          <Marker coordinate={{ latitude: currentCity.latitude, longitude: currentCity.longitude }} title={currentCity.name} pinColor={colors.lime} />
+          <Marker coordinate={location!} title={t("map.you")} pinColor={colors.cyan} />
+          <Circle center={location!} radius={CONQUEST_RADIUS_METERS} strokeColor="rgba(56,232,255,0.95)" fillColor="rgba(56,232,255,0.14)" strokeWidth={2} />
+          <Marker coordinate={{ latitude: activeCity.latitude, longitude: activeCity.longitude }} title={activeCity.name} pinColor={colors.lime} />
           {trails.data?.map((trail) => (
             <Polyline
               key={trail.id}
@@ -68,24 +143,53 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
             <Polygon
               key={territory.id}
               coordinates={(territory.geoJsonPolygon.coordinates[0] ?? []).map(toLatLng)}
-              strokeColor={territory.controlledByTeamId ? teamColors.get(territory.controlledByTeamId) ?? colors.lime : colors.muted}
-              fillColor={`${territory.controlledByTeamId ? teamColors.get(territory.controlledByTeamId) ?? colors.lime : colors.muted}33`}
-              strokeWidth={2}
+              strokeColor={territoryStroke(territory.controlledByTeamId, user?.teamId ?? null, teamColors)}
+              fillColor={territoryFill(territory.controlledByTeamId, user?.teamId ?? null, teamColors)}
+              strokeWidth={nearbyTerritory?.territory.id === territory.id ? 4 : 2}
               tappable
               onPress={() => navigation.navigate("TerritoryDetails", { territoryId: territory.id })}
             />
           ))}
         </MapView>
-      ) : null}
+      ) : (
+        <View style={styles.gpsGate}>
+          <View style={styles.gpsCard}>
+            <LocateFixed color={colors.cyan} size={34} />
+            <Text style={styles.gpsTitle}>{t("map.gpsRequiredTitle")}</Text>
+            <Text style={styles.gpsCopy}>{permissionDenied ? t("map.gpsRequiredCopy") : t("map.locationRequestCopy")}</Text>
+            {(permissionLoading || locationLoading) && !permissionDenied ? (
+              <View style={styles.loadingRow}>
+                <ActivityIndicator color={colors.lime} />
+                <Text style={styles.loadingLabel}>{t("map.locationLoading")}</Text>
+              </View>
+            ) : null}
+            {locationError ? <Text style={styles.errorCopy}>{t("map.locationReadFailed")}</Text> : null}
+            {permissionDenied ? (
+              <Pressable style={styles.settingsButton} onPress={handleOpenSettings}>
+                <Text style={styles.settingsLabel}>{t("map.openLocationSettings")}</Text>
+              </Pressable>
+            ) : (
+              <Pressable style={styles.settingsButton} onPress={() => void requestPermission()}>
+                <Text style={styles.settingsLabel}>{t("map.enableLocation")}</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+      )}
       <View style={styles.topBar}>
-        <View>
-          <Text style={styles.eyebrow}>Current city</Text>
-          <Text style={styles.city}>{currentCity ? `${currentCity.name}` : "Loading..."}</Text>
+        <Pressable style={[styles.teamButton, { borderColor: currentTeam?.color ?? colors.cyan }]} onPress={() => navigation.navigate("Team")}>
+          <Trophy color={currentTeam?.color ?? colors.lime} size={24} />
+          {pendingInviteCount ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{pendingInviteCount}</Text>
+            </View>
+          ) : null}
+        </Pressable>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.eyebrow}>{t("map.currentCity")}</Text>
+          <Text style={styles.city}>{currentCity ? `${currentCity.name}` : t("common.loading")}</Text>
         </View>
         <View style={styles.iconRow}>
-          <Pressable style={styles.iconButton} onPress={() => navigation.navigate("Team")}>
-            <Trophy color={colors.lime} size={22} />
-          </Pressable>
           <Pressable style={styles.iconButton} onPress={() => navigation.navigate("UserStats")}>
             <UserRound color={colors.cyan} size={22} />
           </Pressable>
@@ -95,11 +199,18 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
         </View>
       </View>
       <View style={styles.bottomPanel}>
-        <Text style={styles.panelTitle}>Territory network</Text>
-        <Text style={styles.panelCopy}>Trails and zones update through the API and are cached for fast map loading.</Text>
-        <Pressable style={[styles.startButton, starting && { opacity: 0.6 }]} onPress={startRun} disabled={starting}>
-          <Text style={styles.startLabel}>{starting ? "Starting..." : "Start Run"}</Text>
+        <Text style={styles.panelTitle}>{mapVisible && nearbyTerritory ? t("map.territoryInRange", { name: nearbyTerritory.territory.name }) : t("map.territoryScanner")}</Text>
+        <Text style={styles.panelCopy}>{mapVisible ? nearbyTerritory ? t("map.scannerNearby") : t("map.scannerDefault") : t("map.gpsRequiredCopy")}</Text>
+        {!mapVisible && !permissionDenied ? <Text style={styles.panelHint}>{t("map.locationLoadingBody")}</Text> : null}
+        <Pressable
+          style={[styles.startButton, (!canStartRun || starting) && styles.startButtonDisabled]}
+          onPress={startRun}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canStartRun || starting }}
+        >
+          <Text style={styles.startLabel}>{starting ? t("map.starting") : nearbyTerritory && mapVisible ? t("map.startConquestRun") : t("map.startRun")}</Text>
         </Pressable>
+        {!canStartRun && !starting ? <Text style={styles.panelHint}>{t("map.startRunDisabled")}</Text> : null}
       </View>
     </View>
   );
@@ -113,12 +224,35 @@ const styles = StyleSheet.create({
     left: 16,
     right: 16,
     flexDirection: "row",
+    gap: 10,
     justifyContent: "space-between",
     alignItems: "center",
   },
   eyebrow: { color: colors.lime, fontSize: 11, letterSpacing: 2, textTransform: "uppercase", fontWeight: "900" },
   city: { color: colors.text, fontSize: 26, fontWeight: "900" },
   iconRow: { flexDirection: "row", gap: 8 },
+  teamButton: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 2,
+    backgroundColor: colors.glass,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badge: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    minWidth: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.rose,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 5,
+  },
+  badgeText: { color: colors.text, fontSize: 11, fontWeight: "900" },
   iconButton: {
     width: 44,
     height: 44,
@@ -142,9 +276,74 @@ const styles = StyleSheet.create({
   },
   panelTitle: { color: colors.text, fontSize: 20, fontWeight: "900" },
   panelCopy: { color: colors.muted, marginTop: 6, lineHeight: 20 },
+  panelHint: { color: colors.muted, marginTop: 8, fontSize: 12, lineHeight: 17 },
   startButton: { marginTop: 14, minHeight: 56, borderRadius: 8, backgroundColor: colors.lime, alignItems: "center", justifyContent: "center" },
+  startButtonDisabled: { opacity: 0.42 },
   startLabel: { color: colors.ink, fontWeight: "900", fontSize: 17 },
+  gpsGate: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+    paddingTop: 120,
+  },
+  gpsCard: {
+    width: "100%",
+    maxWidth: 420,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.panelSoft,
+    padding: 22,
+    alignItems: "center",
+    gap: 12,
+  },
+  gpsTitle: { color: colors.text, fontSize: 24, fontWeight: "900", textAlign: "center" },
+  gpsCopy: { color: colors.muted, textAlign: "center", lineHeight: 21 },
+  loadingRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 4 },
+  loadingLabel: { color: colors.text, fontWeight: "700" },
+  errorCopy: { color: colors.rose, textAlign: "center", lineHeight: 20 },
+  settingsButton: {
+    minHeight: 48,
+    paddingHorizontal: 18,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 6,
+  },
+  settingsLabel: { color: colors.text, fontWeight: "800" },
 });
+
+function territoryStroke(controlledByTeamId: string | null, userTeamId: string | null, teamColors: Map<string, string>) {
+  if (controlledByTeamId && controlledByTeamId === userTeamId) return colors.success;
+  if (controlledByTeamId) return teamColors.get(controlledByTeamId) ?? colors.orange;
+  return colors.cyan;
+}
+
+function territoryFill(controlledByTeamId: string | null, userTeamId: string | null, teamColors: Map<string, string>) {
+  return `${territoryStroke(controlledByTeamId, userTeamId, teamColors)}2B`;
+}
+
+function polygonCenter(coordinates: [number, number][]) {
+  const total = coordinates.reduce(
+    (sum, [longitude, latitude]) => ({ latitude: sum.latitude + latitude, longitude: sum.longitude + longitude }),
+    { latitude: 0, longitude: 0 },
+  );
+  const count = Math.max(coordinates.length, 1);
+  return { latitude: total.latitude / count, longitude: total.longitude / count };
+}
+
+function distanceMeters(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) {
+  const earthRadius = 6371000;
+  const dLat = ((b.latitude - a.latitude) * Math.PI) / 180;
+  const dLon = ((b.longitude - a.longitude) * Math.PI) / 180;
+  const lat1 = (a.latitude * Math.PI) / 180;
+  const lat2 = (b.latitude * Math.PI) / 180;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 2 * earthRadius * Math.asin(Math.sqrt(h));
+}
 
 const darkMapStyle = [
   { elementType: "geometry", stylers: [{ color: "#111827" }] },

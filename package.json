@@ -1,6 +1,6 @@
 {
   "name": "rungo",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "private": true,
   "packageManager": "npm@10.0.0",
   "description": "RunGo monorepo: running territory-conquest mobile app, NestJS API, admin dashboard, and static marketing website.",
@@ -20,15 +20,19 @@
     "dev:website": "npm run dev -w @rungo/website",
     "dev:mobile": "npm run start -w @rungo/mobile",
     "db:migrate": "npm run db:migrate -w @rungo/api",
+    "db:deploy": "npm run db:deploy -w @rungo/api",
     "db:seed": "npm run db:seed -w @rungo/api",
+    "db:reset:dev": "npm run db:reset:dev -w @rungo/api",
     "db:studio": "npm run db:studio -w @rungo/api",
+    "prisma:studio": "npm run db:studio -w @rungo/api",
     "docker:up": "docker compose up --build",
     "docker:down": "docker compose down"
   },
   "devDependencies": {
+    "@types/node": "^20.12.12",
+    "@types/nodemailer": "^8.0.0",
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
-    "@types/node": "^20.12.12",
     "concurrently": "^8.2.2",
     "eslint": "^8.57.0",
     "prettier": "^3.2.5",
@@ -38,5 +42,8 @@
   "engines": {
     "node": ">=20.11.0",
     "npm": ">=10.0.0"
+  },
+  "dependencies": {
+    "nodemailer": "^8.0.7"
   }
 }

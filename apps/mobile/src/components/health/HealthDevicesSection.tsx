@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type React from "react";
 import { Alert, Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import type { HealthPermissionStatus, HealthProviderId } from "@rungo/shared";
 import { Activity, HeartPulse, RefreshCw, ShieldCheck, Watch } from "lucide-react-native";
 import { api } from "../../services/api";
@@ -12,6 +13,7 @@ import { GlassCard } from "../GlassCard";
 import { PrimaryButton } from "../PrimaryButton";
 
 export function HealthDevicesSection() {
+  const { t } = useTranslation();
   const provider = useMemo(() => createHealthProvider(), []);
   const capabilities = provider.getCapabilities();
   const [status, setStatus] = useState<HealthPermissionStatus | null>(null);
@@ -41,7 +43,7 @@ export function HealthDevicesSection() {
       setStatus(next);
       await healthStatus.refetch();
     } catch (error) {
-      Alert.alert("Health connection failed", error instanceof Error ? error.message : "Try again.");
+      Alert.alert(t("alerts.healthConnectionFailed"), error instanceof Error ? error.message : t("common.tryAgain"));
     } finally {
       setBusy(false);
     }
@@ -55,7 +57,7 @@ export function HealthDevicesSection() {
       await refreshStatus();
       await healthStatus.refetch();
     } catch (error) {
-      Alert.alert("Disconnect failed", error instanceof Error ? error.message : "Try again.");
+      Alert.alert(t("alerts.healthDisconnectFailed"), error instanceof Error ? error.message : t("common.tryAgain"));
     } finally {
       setBusy(false);
     }
@@ -75,18 +77,18 @@ export function HealthDevicesSection() {
     try {
       const result = await provider.importWorkouts(status?.lastSyncAt ?? undefined);
       await api.syncHealth(capabilities.provider);
-      Alert.alert("Health sync complete", `Imported ${result.imported.length} workout(s). Skipped ${result.skippedDuplicates} duplicate(s).`);
+      Alert.alert(t("health.syncCompleteTitle"), t("health.syncCompleteBody", { imported: result.imported.length, skipped: result.skippedDuplicates }));
       await refreshStatus();
       await healthStatus.refetch();
     } catch (error) {
-      Alert.alert("Sync failed", error instanceof Error ? error.message : "Try again.");
+      Alert.alert(t("alerts.healthSyncFailed"), error instanceof Error ? error.message : t("common.tryAgain"));
     } finally {
       setBusy(false);
     }
   }
 
   const connected = Boolean(activeConnection?.permissionsGranted || status?.state === "granted");
-  const availability = status?.state === "unavailable" ? "Unavailable" : connected ? "Connected" : "Not connected";
+  const availability = status?.state === "unavailable" ? t("health.unavailable") : connected ? t("health.connected") : t("health.notConnected");
 
   return (
     <GlassCard style={styles.card}>
@@ -95,9 +97,9 @@ export function HealthDevicesSection() {
           <Watch color={colors.lime} size={22} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={styles.heading}>Health & Devices</Text>
+          <Text style={styles.heading}>{t("health.heading")}</Text>
           <Text style={styles.copy}>
-            {Platform.OS === "ios" ? "Apple Health and Apple Watch workouts" : Platform.OS === "android" ? "Health Connect, Wear OS, Galaxy Watch, and Pixel Watch data" : "Health sync is unavailable here"}
+            {Platform.OS === "ios" ? t("health.iosCopy") : Platform.OS === "android" ? t("health.androidCopy") : t("health.otherCopy")}
           </Text>
         </View>
       </View>
@@ -108,40 +110,40 @@ export function HealthDevicesSection() {
       </View>
 
       <View style={styles.metricGrid}>
-        <Metric icon={<Activity color={colors.cyan} size={17} />} label="Workouts" />
-        <Metric icon={<HeartPulse color={colors.rose} size={17} />} label="Heart rate" />
-        <Metric icon={<ShieldCheck color={colors.lime} size={17} />} label="Private sync" />
+        <Metric icon={<Activity color={colors.cyan} size={17} />} label={t("health.workouts")} />
+        <Metric icon={<HeartPulse color={colors.rose} size={17} />} label={t("health.heartRate")} />
+        <Metric icon={<ShieldCheck color={colors.lime} size={17} />} label={t("health.privateSync")} />
       </View>
 
       <Text style={styles.privacy}>
-        RunGo asks before reading or writing health data. Only summary metrics needed for run history, territory context, and duplicate prevention are stored.
+        {t("health.privacyCopy")}
       </Text>
 
       <View style={styles.toggleRow}>
-        <Text style={styles.toggleLabel}>Import workouts</Text>
+        <Text style={styles.toggleLabel}>{t("health.importWorkouts")}</Text>
         <Switch value={Boolean(status?.importEnabled)} onValueChange={(value) => void toggleSync("importEnabled", value)} disabled={!connected || busy} />
       </View>
       <View style={styles.toggleRow}>
-        <Text style={styles.toggleLabel}>Export completed runs</Text>
+        <Text style={styles.toggleLabel}>{t("health.exportRuns")}</Text>
         <Switch value={Boolean(status?.exportEnabled)} onValueChange={(value) => void toggleSync("exportEnabled", value)} disabled={!connected || busy} />
       </View>
 
-      <Text style={styles.lastSync}>Last sync: {activeConnection?.lastSyncAt ? new Date(activeConnection.lastSyncAt).toLocaleString() : status?.lastSyncAt ? new Date(status.lastSyncAt).toLocaleString() : "Never"}</Text>
+      <Text style={styles.lastSync}>{t("health.lastSync", { time: activeConnection?.lastSyncAt ? new Date(activeConnection.lastSyncAt).toLocaleString() : status?.lastSyncAt ? new Date(status.lastSyncAt).toLocaleString() : t("health.never") })}</Text>
 
       {connected ? (
         <View style={{ gap: 10 }}>
-          <PrimaryButton label="Manual health sync" variant="cyan" loading={busy} onPress={manualSync} />
+          <PrimaryButton label={t("health.manualSync")} variant="cyan" loading={busy} onPress={manualSync} />
           <Pressable onPress={disconnect} disabled={busy} style={styles.disconnect}>
-            <Text style={styles.disconnectText}>Disconnect health provider</Text>
+            <Text style={styles.disconnectText}>{t("health.disconnect")}</Text>
           </Pressable>
         </View>
       ) : (
-        <PrimaryButton label="Connect health provider" loading={busy} onPress={connect} />
+        <PrimaryButton label={t("health.connect")} loading={busy} onPress={connect} />
       )}
 
       <View style={styles.syncNote}>
         <RefreshCw color={colors.muted} size={14} />
-        <Text style={styles.syncNoteText}>Garmin, Fitbit, Strava, Polar, Suunto, Coros, and Wahoo are modeled as future provider adapters.</Text>
+        <Text style={styles.syncNoteText}>{t("health.futureAdapters")}</Text>
       </View>
     </GlassCard>
   );

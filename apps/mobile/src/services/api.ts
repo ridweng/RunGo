@@ -1,8 +1,15 @@
-import type { AuthResponseDto, CityDto, ConquestDto, HealthConnectionDto, HealthStatusDto, HealthSyncLogDto, RunDto, TeamLeaderboardDto, TerritoryDto, TrailDto } from "@rungo/types";
+import type { AuthResponseDto, CityDto, ConquestDto, HealthConnectionDto, HealthStatusDto, HealthSyncLogDto, RegistrationResponseDto, RunDto, TeamInviteDto, TeamLeaderboardDto, TerritoryDto, TrailDto } from "@rungo/types";
 import type { HealthProviderId } from "@rungo/shared";
+import { mobileEnvSchema } from "@rungo/config";
 import { tokenStorage } from "./tokenStorage";
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3001";
+const mobileEnv = mobileEnvSchema.parse({
+  EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3001",
+  EXPO_PUBLIC_APP_ENV: process.env.EXPO_PUBLIC_APP_ENV ?? "development",
+  EXPO_PUBLIC_MAP_PROVIDER: process.env.EXPO_PUBLIC_MAP_PROVIDER ?? "default",
+});
+
+const API_URL = mobileEnv.EXPO_PUBLIC_API_URL;
 
 async function refreshToken() {
   const storedRefreshToken = await tokenStorage.getRefreshToken();
@@ -31,8 +38,15 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, ret
     return apiRequest<T>(path, options, false);
   }
   if (!response.ok) {
-    const error = await response.json().catch(() => ({ message: "Request failed" }));
-    throw new Error(error.message ?? "Request failed");
+    const error = await response.json().catch(async () => {
+      const body = await response.text().catch(() => "");
+      return { message: body.includes("Cannot GET") ? "Verification check endpoint was not found. Rebuild and restart the API container." : "Request failed" };
+    });
+    const message = Array.isArray(error.message) ? error.message.join(" ") : error.message;
+    if (typeof message === "string" && message.includes("Cannot GET")) {
+      throw new Error("Verification check endpoint was not found. Rebuild and restart the API container.");
+    }
+    throw new Error(message ?? "Request failed");
   }
   return response.json() as Promise<T>;
 }
@@ -40,13 +54,26 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, ret
 export const api = {
   login: (email: string, password: string) =>
     apiRequest<AuthResponseDto>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }, false),
-  register: (input: { email: string; password: string; username: string; country: string; city: string }) =>
-    apiRequest<AuthResponseDto>("/auth/register", { method: "POST", body: JSON.stringify(input) }, false),
+  register: (input: { name: string; email: string; password: string; confirmPassword: string; country: string; city: string }) =>
+    apiRequest<RegistrationResponseDto>("/auth/register", { method: "POST", body: JSON.stringify(input) }, false),
+  resendVerificationEmail: (email: string) =>
+    apiRequest<{ ok: true }>("/auth/resend-verification-email", { method: "POST", body: JSON.stringify({ email }) }, false),
+  emailVerificationStatus: (email: string) =>
+    apiRequest<{ verified: boolean }>(`/auth/email-verification-status?email=${encodeURIComponent(email)}`, { method: "GET" }, false),
+  logout: async () => {
+    const refreshToken = await tokenStorage.getRefreshToken();
+    await apiRequest<{ ok: true }>("/auth/logout", { method: "POST", body: JSON.stringify({ refreshToken }) }, false);
+  },
   me: () => apiRequest<AuthResponseDto["user"]>("/auth/me"),
   cities: () => apiRequest<CityDto[]>("/cities"),
   trails: (cityId: string) => apiRequest<TrailDto[]>(`/cities/${cityId}/trails`),
   territories: (cityId: string) => apiRequest<TerritoryDto[]>(`/cities/${cityId}/territories`),
   teams: () => apiRequest<TeamLeaderboardDto[]>("/teams/leaderboard"),
+  sendTeamInvite: (email: string) => apiRequest<TeamInviteDto>("/teams/invites", { method: "POST", body: JSON.stringify({ email }) }),
+  sentTeamInvites: () => apiRequest<TeamInviteDto[]>("/teams/invites/sent"),
+  receivedTeamInvites: () => apiRequest<TeamInviteDto[]>("/teams/invites/received"),
+  acceptTeamInvite: (id: string) => apiRequest<TeamInviteDto>(`/teams/invites/${id}/accept`, { method: "POST" }),
+  declineTeamInvite: (id: string) => apiRequest<TeamInviteDto>(`/teams/invites/${id}/decline`, { method: "POST" }),
   startRun: (cityId: string) => apiRequest<RunDto>("/runs/start", { method: "POST", body: JSON.stringify({ cityId }) }),
   finishRun: (runId: string, gpsTrace: RunDto["gpsTrace"]) =>
     apiRequest<{ run: RunDto; conquests: ConquestDto[] }>(`/runs/${runId}/finish`, { method: "POST", body: JSON.stringify({ gpsTrace }) }),
@@ -54,7 +81,7 @@ export const api = {
     apiRequest<RunDto>(`/runs/${runId}/health-metadata`, { method: "PATCH", body: JSON.stringify(input) }),
   myRuns: () => apiRequest<RunDto[]>("/runs/me"),
   myConquests: () => apiRequest<ConquestDto[]>("/conquests/me"),
-  updateMe: (input: Partial<{ username: string; country: string; city: string; teamId: string }>) =>
+  updateMe: (input: Partial<{ username: string; country: string; city: string; teamId: string; languagePreference: "en" | "es" }>) =>
     apiRequest<AuthResponseDto["user"]>("/users/me", { method: "PATCH", body: JSON.stringify(input) }),
   territory: (id: string) => apiRequest<TerritoryDto>(`/territories/${id}`),
   healthStatus: () => apiRequest<HealthStatusDto>("/health/status"),

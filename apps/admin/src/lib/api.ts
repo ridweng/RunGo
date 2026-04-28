@@ -1,6 +1,8 @@
 import type { AdminOverviewDto, AdminUserDto, AuthResponseDto, ConquestDto, HealthAdminOverviewDto, HealthProviderDto, HealthSyncLogDto, PaginatedResult, RunDto, UsageMetricDto } from "@rungo/types";
+import type { TeamDto } from "@rungo/types";
+import { adminEnv } from "./env";
 
-const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:3001";
+const API_URL = adminEnv.VITE_API_URL;
 const ACCESS_KEY = "rungo_admin_access";
 const REFRESH_KEY = "rungo_admin_refresh";
 
@@ -62,10 +64,23 @@ export const adminApi = {
   user: (id: string) => apiFetch<AdminUserDto>(`/users/${id}`),
   schemas: () => apiFetch<Array<{ name: string; fields: Array<{ name: string; type: string; kind: string }> }>>("/admin/database/schemas"),
   tables: () => apiFetch<string[]>("/admin/database/tables"),
-  table: (name: string) => apiFetch<{ tableName: string; rows: unknown[]; total: number }>(`/admin/database/tables/${name}`),
-  runs: () => apiFetch<PaginatedResult<RunDto>>("/admin/runs"),
-  conquests: () => apiFetch<PaginatedResult<ConquestDto>>("/admin/conquests"),
+  tableColumns: (name: string) => apiFetch<Array<{ name: string; type: string; kind: string; redacted: boolean }>>(`/admin/database/tables/${name}/columns`),
+  table: (name: string, page = 1, pageSize = 25) =>
+    apiFetch<{ tableName: string; rows: unknown[]; total: number; page: number; pageSize: number }>(`/admin/database/tables/${name}?page=${page}&pageSize=${pageSize}`),
+  runs: (page = 1, pageSize = 20) => apiFetch<PaginatedResult<RunDto>>(`/admin/runs?page=${page}&pageSize=${pageSize}`),
+  conquests: (page = 1, pageSize = 20) => apiFetch<PaginatedResult<ConquestDto>>(`/admin/conquests?page=${page}&pageSize=${pageSize}`),
+  teams: () => apiFetch<TeamDto[]>("/admin/teams"),
+  systemStatus: () => apiFetch<{ api: string; database: string; redis: string; timestamp: string }>("/admin/system/status"),
   healthOverview: () => apiFetch<HealthAdminOverviewDto>("/admin/health/overview"),
   healthProviders: () => apiFetch<HealthProviderDto[]>("/admin/health/providers"),
   healthSyncErrors: () => apiFetch<HealthSyncLogDto[]>("/admin/health/sync-errors"),
+  logout: async () => {
+    const refreshToken = tokenStore.refresh();
+    if (!refreshToken) return;
+    try {
+      await apiFetch<{ ok: true }>("/auth/logout", { method: "POST", body: JSON.stringify({ refreshToken }) }, false);
+    } finally {
+      tokenStore.clear();
+    }
+  },
 };

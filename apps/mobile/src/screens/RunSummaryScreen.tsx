@@ -1,6 +1,8 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type React from "react";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { Flame, Flag, Footprints, HeartPulse, Sparkles, Watch } from "lucide-react-native";
 import { GlassCard } from "../components/GlassCard";
 import { PrimaryButton } from "../components/PrimaryButton";
@@ -10,13 +12,14 @@ import { colors } from "../theme/colors";
 import { formatDistance, formatDuration } from "../utils/format";
 
 export function RunSummaryScreen({ navigation }: NativeStackScreenProps<RootStackParamList, "RunSummary">) {
+  const { t } = useTranslation();
   const summary = useRunStore((state) => state.latestSummary);
 
   if (!summary) {
     return (
       <View style={styles.screen}>
-        <Text style={styles.title}>No run summary</Text>
-        <PrimaryButton label="Back to map" onPress={() => navigation.replace("MainMap")} />
+        <Text style={styles.title}>{t("runSummary.emptyTitle")}</Text>
+        <PrimaryButton label={t("runSummary.backToMap")} onPress={() => navigation.replace("MainMap")} />
       </View>
     );
   }
@@ -29,38 +32,38 @@ export function RunSummaryScreen({ navigation }: NativeStackScreenProps<RootStac
       <View style={styles.burst}>
         <Sparkles color={colors.lime} size={42} />
       </View>
-      <Text style={styles.eyebrow}>Conquest complete</Text>
-      <Text style={styles.title}>Your run changed the map.</Text>
+      <Text style={styles.eyebrow}>{t("runSummary.eyebrow")}</Text>
+      <Text style={styles.title}>{t("runSummary.title")}</Text>
       <GlassCard style={{ marginTop: 18 }}>
         <View style={styles.row}>
           <Footprints color={colors.cyan} />
-          <SummaryMetric label="Distance" value={formatDistance(summary.run.distanceMeters)} />
-          <SummaryMetric label="Duration" value={formatDuration(summary.run.durationSeconds)} />
+          <SummaryMetric label={t("runTracking.distance")} value={formatDistance(summary.run.distanceMeters)} />
+          <SummaryMetric label={t("runTracking.duration")} value={formatDuration(summary.run.durationSeconds)} />
         </View>
         <View style={styles.row}>
           <Flag color={colors.lime} />
-          <SummaryMetric label="Trails" value={String(trailClaims)} />
-          <SummaryMetric label="Territories" value={String(territoryClaims)} />
+          <SummaryMetric label={t("runSummary.trails")} value={String(trailClaims)} />
+          <SummaryMetric label={t("runSummary.territories")} value={String(territoryClaims)} />
         </View>
         {(summary.run.externalProvider || summary.run.heartRateAvg || summary.run.caloriesBurned || summary.run.steps || summary.run.sourceDevice) ? (
           <View style={styles.healthPanel}>
             <View style={styles.healthHeader}>
               <Watch color={colors.cyan} size={18} />
-              <Text style={styles.healthTitle}>{healthSyncLabel(summary.run.externalProvider, summary.run.externalSyncStatus)}</Text>
+              <Text style={styles.healthTitle}>{healthSyncLabel(summary.run.externalProvider, summary.run.externalSyncStatus, t)}</Text>
             </View>
             <View style={styles.healthGrid}>
-              <HealthMetric icon={<HeartPulse color={colors.rose} size={16} />} label="Avg HR" value={summary.run.heartRateAvg ? `${Math.round(summary.run.heartRateAvg)} bpm` : "--"} />
-              <HealthMetric icon={<HeartPulse color={colors.rose} size={16} />} label="Max HR" value={summary.run.heartRateMax ? `${Math.round(summary.run.heartRateMax)} bpm` : "--"} />
-              <HealthMetric icon={<Flame color={colors.orange} size={16} />} label="Calories" value={summary.run.caloriesBurned ? `${Math.round(summary.run.caloriesBurned)} kcal` : "--"} />
-              <HealthMetric icon={<Footprints color={colors.lime} size={16} />} label="Steps" value={summary.run.steps ? String(summary.run.steps) : "--"} />
+              <HealthMetric icon={<HeartPulse color={colors.rose} size={16} />} label={t("runSummary.avgHr")} value={summary.run.heartRateAvg ? `${Math.round(summary.run.heartRateAvg)} bpm` : "--"} />
+              <HealthMetric icon={<HeartPulse color={colors.rose} size={16} />} label={t("runSummary.maxHr")} value={summary.run.heartRateMax ? `${Math.round(summary.run.heartRateMax)} bpm` : "--"} />
+              <HealthMetric icon={<Flame color={colors.orange} size={16} />} label={t("runSummary.calories")} value={summary.run.caloriesBurned ? `${Math.round(summary.run.caloriesBurned)} kcal` : "--"} />
+              <HealthMetric icon={<Footprints color={colors.lime} size={16} />} label={t("runSummary.steps")} value={summary.run.steps ? String(summary.run.steps) : "--"} />
             </View>
-            {summary.run.sourceDevice ? <Text style={styles.sourceDevice}>Source device: {summary.run.sourceDevice}</Text> : null}
+            {summary.run.sourceDevice ? <Text style={styles.sourceDevice}>{t("runSummary.sourceDevice", { device: summary.run.sourceDevice })}</Text> : null}
           </View>
         ) : null}
       </GlassCard>
-      <PrimaryButton label="Return to map" onPress={() => navigation.replace("MainMap")} style={{ marginTop: 18 }} />
+      <PrimaryButton label={t("runSummary.returnToMap")} onPress={() => navigation.replace("MainMap")} style={{ marginTop: 18 }} />
       <Pressable onPress={() => navigation.navigate("Team")} style={styles.secondary}>
-        <Text style={styles.secondaryText}>View team leaderboard</Text>
+        <Text style={styles.secondaryText}>{t("runSummary.viewLeaderboard")}</Text>
       </Pressable>
     </View>
   );
@@ -85,13 +88,13 @@ function HealthMetric({ icon, label, value }: { icon: React.ReactNode; label: st
   );
 }
 
-function healthSyncLabel(provider: string | null, status: string) {
-  if (!provider) return "Health sync not enabled";
-  if (status === "FAILED") return "Health sync failed";
-  if (status === "IMPORTED") return "Imported from health provider";
-  if (provider === "APPLE_HEALTH") return "Synced to Apple Health";
-  if (provider === "ANDROID_HEALTH_CONNECT") return "Synced to Health Connect";
-  return "Synced to health provider";
+function healthSyncLabel(provider: string | null, status: string, t: TFunction) {
+  if (!provider) return t("runSummary.healthNotEnabled");
+  if (status === "FAILED") return t("runSummary.healthFailed");
+  if (status === "IMPORTED") return t("runSummary.healthImported");
+  if (provider === "APPLE_HEALTH") return t("runSummary.healthApple");
+  if (provider === "ANDROID_HEALTH_CONNECT") return t("runSummary.healthConnect");
+  return t("runSummary.healthGeneric");
 }
 
 const styles = StyleSheet.create({

@@ -93,6 +93,16 @@ export class FinishRunUseCase {
       territoryIds: validation.matchedTerritoryIds,
     });
 
+    if (conquests.length > 0) {
+      await this.metrics.record({
+        type: "CONQUEST_CREATED",
+        userId: user.id,
+        country: city.country,
+        city: city.name,
+        metadata: { count: conquests.length, runId: run.id },
+      });
+    }
+
     await Promise.all(validation.matchedTerritoryIds.map((territoryId) => this.territories.setControlledByTeam(territoryId, user.teamId!)));
     await this.metrics.record({
       type: "RUN_COMPLETED",

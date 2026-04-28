@@ -1,12 +1,18 @@
-import { BarChart3, Database, LogOut, Search, Shield, Trophy } from "lucide-react";
+import { Activity, BarChart3, Database, HeartPulse, LogOut, Search, Shield, Trophy, Waypoints, Settings } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { tokenStore } from "../lib/api";
+import { adminApi } from "../lib/api";
 
 const navItems = [
   { to: "/", label: "Overview", icon: BarChart3 },
+  { to: "/activations", label: "Activations", icon: Activity },
+  { to: "/usage", label: "Usage", icon: Activity },
   { to: "/users", label: "Users", icon: Search },
+  { to: "/runs", label: "Runs", icon: Waypoints },
+  { to: "/conquests", label: "Conquests", icon: Trophy },
   { to: "/database", label: "Database", icon: Database },
   { to: "/leaderboard", label: "Teams", icon: Trophy },
+  { to: "/health", label: "Health", icon: HeartPulse },
+  { to: "/settings", label: "Settings", icon: Settings },
 ];
 
 export function Shell() {
@@ -43,7 +49,7 @@ export function Shell() {
         <button
           className="absolute bottom-5 left-4 right-4 flex items-center justify-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-300 hover:bg-white/10"
           onClick={() => {
-            tokenStore.clear();
+            void adminApi.logout();
             navigate("/login");
           }}
         >

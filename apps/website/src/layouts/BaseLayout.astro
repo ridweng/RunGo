@@ -1,4 +1,5 @@
 ---
+import { websiteEnvSchema } from "@rungo/config";
 type Props = {
   title: string;
   description: string;
@@ -6,7 +7,11 @@ type Props = {
 };
 
 const { title, description, canonical = Astro.url.pathname } = Astro.props;
-const site = import.meta.env.PUBLIC_SITE_URL ?? "http://localhost:4321";
+const env = websiteEnvSchema.parse({
+  PUBLIC_SITE_URL: import.meta.env.PUBLIC_SITE_URL ?? "http://localhost:4321",
+  PUBLIC_API_URL: import.meta.env.PUBLIC_API_URL ?? "",
+});
+const site = env.PUBLIC_SITE_URL;
 const canonicalUrl = new URL(canonical, site).toString();
 ---
 <!doctype html>
@@ -113,10 +118,14 @@ const canonicalUrl = new URL(canonical, site).toString();
         <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>RunGo</span></a>
         <div class="nav-links">
           <a href="/how-it-works/">How it works</a>
+          <a href="/teams-and-conquest/">Teams</a>
+          <a href="/running-challenges/">Challenges</a>
           <a href="/health-and-wearables/">Health sync</a>
+          <a href="/privacy-security/">Privacy</a>
+          <a href="/faq/">FAQ</a>
           <a href="/cities/london/">London</a>
           <a href="/cities/santiago/">Santiago</a>
-          <a href="/about/">About</a>
+          <a href="/contact/">Contact</a>
         </div>
         <a class="cta" href="#download">Join waitlist</a>
       </div>
@@ -125,6 +134,7 @@ const canonicalUrl = new URL(canonical, site).toString();
     <footer>
       <div class="container">
         <p>RunGo is a running territory-conquest app concept for teams, cities, GPS trails, and competitive movement.</p>
+        <p><a href="/terms/">Terms</a> · <a href="/privacy-policy/">Privacy Policy</a></p>
       </div>
     </footer>
   </body>

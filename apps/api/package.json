@@ -9,10 +9,11 @@
     "build": "prisma generate && nest build",
     "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
     "test": "jest --passWithNoTests",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "db:reset:dev": "prisma migrate reset --force --skip-generate",
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio"
   },
