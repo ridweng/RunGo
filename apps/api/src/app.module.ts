@@ -29,6 +29,7 @@ import {
 } from "./application/ports/tokens";
 import { EmailVerificationStatusUseCase, LoginUserUseCase, LogoutUseCase, RefreshSessionUseCase, RegisterUserUseCase, ResendVerificationEmailUseCase, VerifyEmailUseCase } from "./application/use-cases/auth.use-cases";
 import { FinishRunUseCase, StartRunUseCase } from "./application/use-cases/run.use-cases";
+import { TerritoryGameplayService } from "./application/services/territory-gameplay.service";
 import { ListTeamInvitesUseCase, RespondTeamInviteUseCase, SendTeamInviteUseCase } from "./application/use-cases/team-invite.use-cases";
 import { PrismaService } from "./infrastructure/database/prisma/prisma.service";
 import { SchemaExplorerService } from "./infrastructure/database/schema-explorer.service";
@@ -54,6 +55,7 @@ import { TeamInvitesController } from "./interfaces/http/controllers/team-invite
 import { SystemHealthController } from "./interfaces/http/controllers/health.controller";
 import { HealthIntegrationsController } from "./interfaces/http/controllers/health-integrations.controller";
 import { RunsController } from "./interfaces/http/controllers/runs.controller";
+import { TerritoryGameplayController } from "./interfaces/http/controllers/territory-gameplay.controller";
 import { UsersController } from "./interfaces/http/controllers/users.controller";
 
 @Module({
@@ -81,6 +83,7 @@ import { UsersController } from "./interfaces/http/controllers/users.controller"
     RunsController,
     TeamsController,
     TeamInvitesController,
+    TerritoryGameplayController,
     TerritoriesController,
     TrailsController,
     UsersController,
@@ -94,6 +97,7 @@ import { UsersController } from "./interfaces/http/controllers/users.controller"
     RedisCacheAdapter,
     NodemailerMailAdapter,
     TrailImportService,
+    TerritoryGameplayService,
     PrismaUserRepository,
     PrismaTeamRepository,
     PrismaTeamInviteRepository,
@@ -197,9 +201,9 @@ import { UsersController } from "./interfaces/http/controllers/users.controller"
     },
     {
       provide: FinishRunUseCase,
-      useFactory: (users, cities, trails, territories, runs, conquests, metrics) =>
-        new FinishRunUseCase(users, cities, trails, territories, runs, conquests, metrics),
-      inject: [USER_REPOSITORY, CITY_REPOSITORY, TRAIL_REPOSITORY, TERRITORY_REPOSITORY, RUN_REPOSITORY, CONQUEST_REPOSITORY, METRICS_REPOSITORY],
+      useFactory: (users, cities, trails, territories, runs, conquests, metrics, territoryGameplay) =>
+        new FinishRunUseCase(users, cities, trails, territories, runs, conquests, metrics, territoryGameplay),
+      inject: [USER_REPOSITORY, CITY_REPOSITORY, TRAIL_REPOSITORY, TERRITORY_REPOSITORY, RUN_REPOSITORY, CONQUEST_REPOSITORY, METRICS_REPOSITORY, TerritoryGameplayService],
     },
   ],
 })

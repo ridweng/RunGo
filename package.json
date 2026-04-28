@@ -1,6 +1,6 @@
 {
   "name": "rungo",
-  "version": "2.1.1",
+  "version": "3.2.1",
   "private": true,
   "main": "apps/mobile/index.js",
   "packageManager": "npm@10.0.0",

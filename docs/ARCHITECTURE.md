@@ -30,4 +30,19 @@ Ports are defined in `application/ports`; adapters are bound in `app.module.ts`.
 - Shared env validation with Zod (`@rungo/config`)
 - Shared contracts (`@rungo/types`)
 - Shared geo + health abstractions (`@rungo/shared`)
+# Territory Gameplay Architecture
 
+`TerritoryGameplayService` owns the conquest rule engine. It is called by run finish and by map/leaderboard/admin endpoints.
+
+Responsibilities:
+
+- Validate GPS trace quality before claims are trusted.
+- Convert trace points into replaceable hex-like grid keys.
+- Evaluate trail completion against the configured threshold.
+- Evaluate zone hold time inside fixed polygons.
+- Apply ownership rules for neutral claims, same-team reinforcement, enemy steals, contests, vulnerability, and protected cooldown.
+- Create `TerritoryEvent` records and update cell/trail/zone ownership.
+- Cache map state, city leaderboard, and admin territory metrics in Redis where safe.
+- Invalidate relevant cache keys when ownership changes and bump a city cache-version key so mobile map state does not serve stale ownership after captures.
+
+Mobile displays map eligibility hints and post-run summaries, but backend decisions remain authoritative.

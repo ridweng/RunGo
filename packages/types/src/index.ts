@@ -26,6 +26,15 @@ export type UserRole = "USER" | "ADMIN";
 export type RunStatus = "STARTED" | "COMPLETED" | "CANCELLED";
 export type Difficulty = "EASY" | "MEDIUM" | "HARD";
 export type ExternalSyncStatus = "NOT_SYNCED" | "SYNCED" | "FAILED" | "PARTIAL" | "IMPORTED";
+export type TerritoryGameplayStatus =
+  | "NEUTRAL"
+  | "OWNED_BY_MY_TEAM"
+  | "OWNED_BY_ENEMY"
+  | "CONTESTED"
+  | "VULNERABLE"
+  | "CAPTURING"
+  | "PROTECTED_COOLDOWN";
+export type TerritoryEventType = "CLAIM" | "STEAL" | "REINFORCE" | "CONTEST" | "DECAY";
 export type HealthProviderId =
   | "APPLE_HEALTH"
   | "ANDROID_HEALTH_CONNECT"
@@ -110,6 +119,10 @@ export type TrailDto = {
   estimatedDurationMinutes: number;
   geoJsonPath: GeoJsonLineString;
   source: string;
+  ownerTeamId?: UUID | null;
+  controlStrength?: number;
+  status?: TerritoryGameplayStatus;
+  completionThreshold?: number;
 };
 
 export type TerritoryDto = {
@@ -118,6 +131,101 @@ export type TerritoryDto = {
   name: string;
   geoJsonPolygon: GeoJsonPolygon;
   controlledByTeamId: UUID | null;
+  controlStrength?: number;
+  status?: TerritoryGameplayStatus;
+  holdSeconds?: number;
+  protectionExpiresAt?: string | null;
+};
+
+export type TerritoryCellDto = {
+  id: UUID;
+  cityId: UUID;
+  h3Index: string | null;
+  gridKey: string;
+  centerLat: number;
+  centerLng: number;
+  polygonGeoJson: GeoJsonPolygon;
+  ownerTeamId: UUID | null;
+  controlStrength: number;
+  status: TerritoryGameplayStatus;
+  lastCapturedAt: string | null;
+  lastReinforcedAt: string | null;
+  protectionExpiresAt: string | null;
+};
+
+export type TerritoryEventDto = {
+  id: UUID;
+  userId: UUID;
+  teamId: UUID;
+  territoryCellId: UUID | null;
+  trailId: UUID | null;
+  territoryId: UUID | null;
+  runId: UUID;
+  type: TerritoryEventType;
+  previousOwnerTeamId: UUID | null;
+  newOwnerTeamId: UUID | null;
+  pointsAwarded: number;
+  createdAt: string;
+};
+
+export type CaptureRuleConfigDto = {
+  hexClaimRadiusMeters: number;
+  zoneHoldSeconds: number;
+  trailCompletionThreshold: number;
+  stealThreshold: number;
+  decayHours: number;
+  cooldownMinutes: number;
+  vulnerabilityHours: number;
+};
+
+export type MapStateDto = {
+  cityId: UUID | null;
+  cells: TerritoryCellDto[];
+  trails: TrailDto[];
+  zones: TerritoryDto[];
+  eligibleTargets: Array<{ id: UUID; type: "CELL" | "TRAIL" | "ZONE"; name: string; distanceMeters: number; state: TerritoryGameplayStatus }>;
+  rules: CaptureRuleConfigDto;
+};
+
+export type ConquestSummaryDto = {
+  runId: UUID;
+  distanceMeters: number;
+  durationSeconds: number;
+  averagePace: number;
+  conquered: TerritoryEventDto[];
+  reinforced: TerritoryEventDto[];
+  stolen: TerritoryEventDto[];
+  contested: TerritoryEventDto[];
+  suspicious: boolean;
+  pointsAwarded: number;
+};
+
+export type RunFinishResponseDto = {
+  run: RunDto;
+  conquests: ConquestDto[];
+  conquestSummary: ConquestSummaryDto;
+};
+
+export type TerritorySummaryDto = {
+  teamId: UUID;
+  cellsOwned: number;
+  trailsOwned: number;
+  zonesOwned: number;
+  controlStrength: number;
+  points: number;
+};
+
+export type CityLeaderboardEntryDto = {
+  teamId: UUID;
+  name: string;
+  color: string;
+  cityId: UUID;
+  city: string;
+  country: string;
+  cellsOwned: number;
+  trailsOwned: number;
+  zonesOwned: number;
+  points: number;
 };
 
 export type RunDto = {
@@ -170,6 +278,14 @@ export type TeamLeaderboardDto = {
   trails: number;
   runs: number;
   score: number;
+};
+
+export type AdminTerritoryMetricsDto = {
+  claimedCellCountByTeam: Array<{ teamId: UUID; teamName: string; color: string; count: number }>;
+  ownershipByTeam: Array<{ teamId: UUID; teamName: string; color: string; cells: number; trails: number; zones: number; points: number }>;
+  recentEvents: TerritoryEventDto[];
+  vulnerable: Array<{ id: UUID; type: "CELL" | "TRAIL" | "ZONE"; name: string; ownerTeamId: UUID | null; controlStrength: number }>;
+  suspicious: Array<{ id: UUID; userId: UUID; runId: UUID | null; reason: string; severity: string; createdAt: string }>;
 };
 
 export type AdminOverviewDto = {

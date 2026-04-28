@@ -1,4 +1,5 @@
 import { PrismaClient, UsageEventType } from "@prisma/client";
+import { gridCenterForKey, gridKeyForPoint, hexLikePolygon } from "@rungo/shared";
 import argon2 from "argon2";
 
 const prisma = new PrismaClient();
@@ -30,6 +31,10 @@ async function main() {
     await prisma.usageEvent.deleteMany();
     await prisma.healthSyncLog.deleteMany();
     await prisma.healthConnection.deleteMany();
+    await prisma.suspiciousActivity.deleteMany();
+    await prisma.territoryEvent.deleteMany();
+    await prisma.territoryCell.deleteMany();
+    await prisma.captureRuleConfig.deleteMany();
     await prisma.conquest.deleteMany();
     await prisma.run.deleteMany();
     await prisma.refreshToken.deleteMany();
@@ -80,6 +85,12 @@ async function main() {
   ]);
 
   const [neonStriders, crimsonPacers, andesVolt, mapochoBlaze] = teams;
+  await prisma.captureRuleConfig.createMany({
+    data: [
+      { cityId: london.id, hexClaimRadiusMeters: 100, zoneHoldSeconds: 30, trailCompletionThreshold: 0.7, stealThreshold: 60, cooldownMinutes: 15, vulnerabilityHours: 72, decayHours: 24 },
+      { cityId: santiago.id, hexClaimRadiusMeters: 100, zoneHoldSeconds: 30, trailCompletionThreshold: 0.7, stealThreshold: 60, cooldownMinutes: 15, vulnerabilityHours: 72, decayHours: 24 },
+    ],
+  });
 
   const [admin, londonUser, santiagoUser] = await prisma.$transaction([
     prisma.user.create({
@@ -202,6 +213,15 @@ async function main() {
     }),
   ]);
 
+  await prisma.trail.updateMany({
+    where: { cityId: london.id, name: { in: ["Thames Pulse Loop"] } },
+    data: { ownerTeamId: neonStriders.id, controlStrength: 64, status: "PROTECTED_COOLDOWN", lastCapturedAt: new Date(), lastReinforcedAt: new Date(), protectionExpiresAt: new Date(Date.now() + 1000 * 60 * 15) },
+  });
+  await prisma.trail.updateMany({
+    where: { cityId: santiago.id, name: { in: ["Mapocho Spark"] } },
+    data: { ownerTeamId: andesVolt.id, controlStrength: 58, status: "NEUTRAL", lastCapturedAt: new Date(Date.now() - 1000 * 60 * 90), lastReinforcedAt: new Date(Date.now() - 1000 * 60 * 60) },
+  });
+
   const territories = await prisma.$transaction([
     prisma.territory.create({
       data: {
@@ -263,6 +283,42 @@ async function main() {
 
   const [thamesTrail, , mapochoTrail] = trails;
   const [southBank, , mapochoCorridor] = territories;
+
+  await prisma.territory.update({
+    where: { id: southBank.id },
+    data: { controlStrength: 70, status: "PROTECTED_COOLDOWN", lastCapturedAt: new Date(), lastReinforcedAt: new Date(), protectionExpiresAt: new Date(Date.now() + 1000 * 60 * 15) },
+  });
+  await prisma.territory.update({
+    where: { id: mapochoCorridor.id },
+    data: { controlStrength: 54, status: "NEUTRAL", lastCapturedAt: new Date(Date.now() - 1000 * 60 * 90), lastReinforcedAt: new Date(Date.now() - 1000 * 60 * 60) },
+  });
+
+  const seededCellInputs = [
+    { cityId: london.id, teamId: neonStriders.id, point: { latitude: 51.5033, longitude: -0.1195 }, strength: 62 },
+    { cityId: london.id, teamId: crimsonPacers.id, point: { latitude: 51.5072, longitude: -0.168 }, strength: 38 },
+    { cityId: london.id, teamId: null, point: { latitude: 51.508, longitude: -0.1088 }, strength: 0 },
+    { cityId: santiago.id, teamId: andesVolt.id, point: { latitude: -33.4356, longitude: -70.6603 }, strength: 55 },
+    { cityId: santiago.id, teamId: mapochoBlaze.id, point: { latitude: -33.4425, longitude: -70.6452 }, strength: 44 },
+    { cityId: santiago.id, teamId: null, point: { latitude: -33.4333, longitude: -70.6423 }, strength: 0 },
+  ];
+  const territoryCells = await Promise.all(seededCellInputs.map((input) => {
+    const gridKey = gridKeyForPoint(input.point);
+    const center = gridCenterForKey(gridKey, input.point.latitude);
+    return prisma.territoryCell.create({
+      data: {
+        cityId: input.cityId,
+        gridKey,
+        centerLat: center.latitude,
+        centerLng: center.longitude,
+        polygonGeoJson: hexLikePolygon(center),
+        ownerTeamId: input.teamId,
+        controlStrength: input.strength,
+        status: "NEUTRAL",
+        lastCapturedAt: input.teamId ? new Date(Date.now() - 1000 * 60 * 60) : null,
+        lastReinforcedAt: input.teamId ? new Date(Date.now() - 1000 * 60 * 30) : null,
+      },
+    });
+  }));
 
   const londonRun = await prisma.run.create({
     data: {
@@ -346,6 +402,35 @@ async function main() {
     }),
   ]);
 
+  await prisma.territoryEvent.createMany({
+    data: [
+      {
+        userId: londonUser.id,
+        teamId: neonStriders.id,
+        territoryCellId: territoryCells[0]?.id,
+        trailId: thamesTrail.id,
+        territoryId: southBank.id,
+        runId: londonRun.id,
+        type: "CLAIM",
+        previousOwnerTeamId: null,
+        newOwnerTeamId: neonStriders.id,
+        pointsAwarded: 100,
+      },
+      {
+        userId: santiagoUser.id,
+        teamId: andesVolt.id,
+        territoryCellId: territoryCells[3]?.id,
+        trailId: mapochoTrail.id,
+        territoryId: mapochoCorridor.id,
+        runId: santiagoRun.id,
+        type: "REINFORCE",
+        previousOwnerTeamId: andesVolt.id,
+        newOwnerTeamId: andesVolt.id,
+        pointsAwarded: 56,
+      },
+    ],
+  });
+
   await prisma.$transaction([
     prisma.healthConnection.create({
       data: {
@@ -411,7 +496,7 @@ async function main() {
     ],
   });
 
-  console.info("Seeded RunGo with admin, users, teams, cities, trails, territories, runs, conquests, health connections, and usage events.");
+  console.info("Seeded RunGo with admin, users, teams, cities, trails, zones, territory cells, capture rules, events, runs, conquests, health connections, and usage events.");
 }
 
 main()

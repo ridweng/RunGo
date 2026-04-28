@@ -9,6 +9,7 @@ const navItems = [
   { to: "/users", label: "Users", icon: Search },
   { to: "/runs", label: "Runs", icon: Waypoints },
   { to: "/conquests", label: "Conquests", icon: Trophy },
+  { to: "/territory", label: "Territory", icon: Shield },
   { to: "/database", label: "Database", icon: Database },
   { to: "/leaderboard", label: "Teams", icon: Trophy },
   { to: "/health", label: "Health", icon: HeartPulse },

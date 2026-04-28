@@ -130,3 +130,41 @@ The mobile map displays a 100m radius around the runner and marks territories as
 - Prisma errors mapped to safe status/messages
 - Auth errors remain generic
 - Request ID returned in error payloads
+# Territory Gameplay API
+
+The backend is the source of truth for claim, reinforce, steal, contest, cooldown, vulnerability, and suspicious activity decisions. Mobile clients should only display eligibility hints.
+
+- `GET /map/state?cityId=&lat=&lng=&radius=` returns nearby territory cells, trails, zones, eligible targets, owner teams, state, control strength, and capture rules.
+- `GET /territories/nearby?lat=&lng=&radius=` returns the same nearby map-state payload for location-first lookups.
+- `POST /runs/start` starts a run for a city.
+- `POST /runs/:id/finish` validates the submitted GPS trace, calculates run metrics, detects crossed cells, completed trails, and held zones, applies territory rules, creates `TerritoryEvent` records, updates ownership, invalidates caches, and returns `conquestSummary`.
+- `POST /runs/:id/finish` rejects invalid traces for: too few points, non-increasing timestamps, impossible speed spikes, huge jumps, replayed traces, and unrealistic total run metrics. Low GPS accuracy is recorded as suspicious but is not automatically blocking in v1.
+- `POST /territories/:id/capture-progress` returns live zone hold progress for client display.
+- `GET /teams/:teamId/territory-summary` returns owned cells, trails, zones, control strength, and points.
+- `GET /leaderboards/city/:cityId` returns city team rankings by conquest points and ownership.
+- `GET /users/me/conquest-history` returns recent territory events for the signed-in user.
+- `GET /users/me/conquest-history?limit=50` supports a capped limit of `1..100`.
+- `GET /admin/territory/metrics` returns admin ownership, recent events, vulnerable targets, and suspicious candidates.
+
+Map-state and nearby endpoints require auth and cap radius to `50..5000` meters. `capture-progress` validates hold seconds in the range `1..3600`.
+
+Run finish response includes:
+
+```json
+{
+  "run": {},
+  "conquests": [],
+  "conquestSummary": {
+    "runId": "uuid",
+    "distanceMeters": 2500,
+    "durationSeconds": 1500,
+    "averagePace": 600,
+    "conquered": [],
+    "reinforced": [],
+    "stolen": [],
+    "contested": [],
+    "suspicious": false,
+    "pointsAwarded": 0
+  }
+}
+```

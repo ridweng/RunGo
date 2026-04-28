@@ -60,10 +60,18 @@ import FeatureGrid from "../components/FeatureGrid.astro";
         <p class="eyebrow">App preview</p>
         <h2>Map-first, team-powered, built for repeat runs.</h2>
         <div class="grid grid-3" style="margin-top: 24px;">
-          <article class="card"><h3>Live territory map</h3><p>View trails, territories, and team control from the main screen.</p></article>
-          <article class="card"><h3>Run tracking</h3><p>See distance, duration, pace, and route progress while moving.</p></article>
-          <article class="card"><h3>Conquest summary</h3><p>Finish a run and see new claims, team points, and personal stats.</p></article>
+          <article class="card"><h3>Run to claim territory</h3><p>Pass through GPS hex cells, complete London running trails or Santiago running routes, and claim land for your team.</p></article>
+          <article class="card"><h3>Steal and defend zones</h3><p>Hold fixed landmarks long enough to capture them, reinforce team land, and attack vulnerable enemy control.</p></article>
+          <article class="card"><h3>Explore new routes</h3><p>RunGo rewards exploration, consistency, and team contribution, not only speed, making it a gamified running app for every pace.</p></article>
         </div>
+      </div>
+    </section>
+
+    <section class="section band">
+      <div class="container">
+        <p class="eyebrow">Team running challenge</p>
+        <h2>A running app with map conquest for clubs, gyms, brands, and friend groups.</h2>
+        <p class="hero-copy">Join a team, claim neutral territory, steal enemy hex cells, complete trails, capture zones, and climb city leaderboards. RunGo combines a territory running app, GPS running game, and real-world team running challenge in London and Santiago launch cities.</p>
       </div>
     </section>
 
@@ -73,7 +81,8 @@ import FeatureGrid from "../components/FeatureGrid.astro";
         <h2>Gamified running without giving up serious fitness.</h2>
         <details open><summary>Is RunGo a running app or a game?</summary><p>It is both: a GPS running app with game-like territory control, team standings, and city objectives.</p></details>
         <details><summary>What cities are supported first?</summary><p>The first seeded cities are London, United Kingdom and Santiago, Chile.</p></details>
-        <details><summary>How are territories conquered?</summary><p>The backend validates submitted GPS traces against trail paths and territory polygons, then records valid conquests.</p></details>
+        <details><summary>How are territories conquered?</summary><p>The backend validates submitted GPS traces against hex cells, trail completion thresholds, and zone hold time before recording claims, steals, reinforcements, and team points.</p></details>
+        <details><summary>How should I use the map safely?</summary><p>Run safely, obey traffic rules and local laws, do not trespass, and do not enter unsafe or private areas. Territory availability is only a game layer, not a route recommendation.</p></details>
         <details><summary>How does RunGo protect accounts?</summary><p>Passwords are hashed, tokens rotate through refresh sessions, and sensitive data is kept out of public clients.</p></details>
       </div>
     </section>

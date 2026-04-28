@@ -5,6 +5,7 @@ import { CACHE_PORT, CONQUEST_REPOSITORY, HEALTH_REPOSITORY, METRICS_REPOSITORY,
 import type { CachePort } from "../../../application/ports/cache";
 import type { ConquestRepositoryPort, HealthRepositoryPort, MetricsRepositoryPort, RunRepositoryPort, TeamRepositoryPort, UserRepositoryPort } from "../../../application/ports/repositories";
 import { LoginUserUseCase } from "../../../application/use-cases/auth.use-cases";
+import { TerritoryGameplayService } from "../../../application/services/territory-gameplay.service";
 import { SchemaExplorerService } from "../../../infrastructure/database/schema-explorer.service";
 import { PrismaService } from "../../../infrastructure/database/prisma/prisma.service";
 import type { RequestWithUser } from "../../../common/request-user";
@@ -24,6 +25,7 @@ export class AdminController {
     @Inject(METRICS_REPOSITORY) private readonly metrics: MetricsRepositoryPort,
     @Inject(CACHE_PORT) private readonly cache: CachePort,
     private readonly prisma: PrismaService,
+    private readonly territoryGameplay: TerritoryGameplayService,
   ) {}
 
   @Post("login")
@@ -113,6 +115,16 @@ export class AdminController {
   @Get("conquests")
   listConquests(@Query() query: PaginationDto) {
     return this.conquests.listAll(query.page, query.pageSize);
+  }
+
+  @UseGuards(JwtAuthGuard, AdminGuard)
+  @Get("territory/metrics")
+  async territoryMetrics() {
+    const cached = await this.cache.get("admin:territory:metrics");
+    if (cached) return cached;
+    const metrics = await this.territoryGameplay.adminMetrics();
+    await this.cache.set("admin:territory:metrics", metrics, 30);
+    return metrics;
   }
 
   @UseGuards(JwtAuthGuard, AdminGuard)

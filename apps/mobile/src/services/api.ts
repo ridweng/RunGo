@@ -1,4 +1,4 @@
-import type { AuthResponseDto, CityDto, ConquestDto, HealthConnectionDto, HealthStatusDto, HealthSyncLogDto, RegistrationResponseDto, RunDto, TeamInviteDto, TeamLeaderboardDto, TerritoryDto, TrailDto } from "@rungo/types";
+import type { AuthResponseDto, CityDto, CityLeaderboardEntryDto, ConquestDto, HealthConnectionDto, HealthStatusDto, HealthSyncLogDto, MapStateDto, RegistrationResponseDto, RunDto, RunFinishResponseDto, TeamInviteDto, TeamLeaderboardDto, TerritoryDto, TrailDto } from "@rungo/types";
 import type { HealthProviderId } from "@rungo/shared";
 import { mobileEnvSchema } from "@rungo/config";
 import { tokenStorage } from "./tokenStorage";
@@ -70,6 +70,13 @@ export const api = {
   cities: () => apiRequest<CityDto[]>("/cities"),
   trails: (cityId: string) => apiRequest<TrailDto[]>(`/cities/${cityId}/trails`),
   territories: (cityId: string) => apiRequest<TerritoryDto[]>(`/cities/${cityId}/territories`),
+  mapState: (input: { cityId?: string; lat: number; lng: number; radius?: number }) => {
+    const params = new URLSearchParams({ lat: String(input.lat), lng: String(input.lng) });
+    if (input.cityId) params.set("cityId", input.cityId);
+    if (input.radius) params.set("radius", String(input.radius));
+    return apiRequest<MapStateDto>(`/map/state?${params.toString()}`);
+  },
+  cityLeaderboard: (cityId: string) => apiRequest<CityLeaderboardEntryDto[]>(`/leaderboards/city/${cityId}`),
   teams: () => apiRequest<TeamLeaderboardDto[]>("/teams/leaderboard"),
   sendTeamInvite: (email: string) => apiRequest<TeamInviteDto>("/teams/invites", { method: "POST", body: JSON.stringify({ email }) }),
   sentTeamInvites: () => apiRequest<TeamInviteDto[]>("/teams/invites/sent"),
@@ -78,7 +85,7 @@ export const api = {
   declineTeamInvite: (id: string) => apiRequest<TeamInviteDto>(`/teams/invites/${id}/decline`, { method: "POST" }),
   startRun: (cityId: string) => apiRequest<RunDto>("/runs/start", { method: "POST", body: JSON.stringify({ cityId }) }),
   finishRun: (runId: string, gpsTrace: RunDto["gpsTrace"]) =>
-    apiRequest<{ run: RunDto; conquests: ConquestDto[] }>(`/runs/${runId}/finish`, { method: "POST", body: JSON.stringify({ gpsTrace }) }),
+    apiRequest<RunFinishResponseDto>(`/runs/${runId}/finish`, { method: "POST", body: JSON.stringify({ gpsTrace }) }),
   updateRunHealthMetadata: (runId: string, input: Partial<Pick<RunDto, "externalProvider" | "externalWorkoutId" | "externalSyncStatus" | "syncedToHealthAt" | "heartRateAvg" | "heartRateMax" | "caloriesBurned" | "steps" | "sourceDevice">>) =>
     apiRequest<RunDto>(`/runs/${runId}/health-metadata`, { method: "PATCH", body: JSON.stringify(input) }),
   myRuns: () => apiRequest<RunDto[]>("/runs/me"),

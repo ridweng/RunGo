@@ -11,6 +11,7 @@ import { LeaderboardPage } from "./pages/LeaderboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RunsPage } from "./pages/RunsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { TerritoryPage } from "./pages/TerritoryPage";
 import { UsagePage } from "./pages/UsagePage";
 import { UserDetailPage } from "./pages/UserDetailPage";
 import { UsersPage } from "./pages/UsersPage";
@@ -42,6 +43,7 @@ export function App() {
         <Route path="/users/:id" element={<UserDetailPage />} />
         <Route path="/runs" element={<RunsPage />} />
         <Route path="/conquests" element={<ConquestsPage />} />
+        <Route path="/territory" element={<TerritoryPage />} />
         <Route path="/database" element={<DatabasePage />} />
         <Route path="/leaderboard" element={<LeaderboardPage />} />
         <Route path="/health" element={<HealthOpsPage />} />

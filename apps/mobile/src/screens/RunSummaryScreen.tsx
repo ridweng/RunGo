@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { Flame, Flag, Footprints, HeartPulse, Sparkles, Watch } from "lucide-react-native";
 import { GlassCard } from "../components/GlassCard";
+import { conquestSummaryStats } from "../features/territory/territoryUi";
 import { PrimaryButton } from "../components/PrimaryButton";
 import type { RootStackParamList } from "../navigation/types";
 import { useRunStore } from "../state/runStore";
@@ -26,6 +27,8 @@ export function RunSummaryScreen({ navigation }: NativeStackScreenProps<RootStac
 
   const territoryClaims = summary.conquests.filter((conquest) => conquest.territoryId).length;
   const trailClaims = summary.conquests.filter((conquest) => conquest.trailId).length;
+  const conquestSummary = summary.conquestSummary;
+  const stats = conquestSummaryStats(conquestSummary, territoryClaims, trailClaims);
 
   return (
     <View style={styles.screen}>
@@ -42,9 +45,15 @@ export function RunSummaryScreen({ navigation }: NativeStackScreenProps<RootStac
         </View>
         <View style={styles.row}>
           <Flag color={colors.lime} />
-          <SummaryMetric label={t("runSummary.trails")} value={String(trailClaims)} />
-          <SummaryMetric label={t("runSummary.territories")} value={String(territoryClaims)} />
+          <SummaryMetric label={t("runSummary.claimed")} value={String(stats.claimed)} />
+          <SummaryMetric label={t("runSummary.stolen")} value={String(stats.stolen)} />
         </View>
+        <View style={styles.scorePanel}>
+          <SummaryMetric label={t("runSummary.reinforced")} value={String(stats.reinforced)} />
+          <SummaryMetric label={t("runSummary.trails")} value={String(stats.trails)} />
+          <SummaryMetric label={t("runSummary.teamPoints")} value={`+${stats.points}`} />
+        </View>
+        {stats.suspicious ? <Text style={styles.safetyCopy}>{t("runSummary.suspiciousReview")}</Text> : null}
         {(summary.run.externalProvider || summary.run.heartRateAvg || summary.run.caloriesBurned || summary.run.steps || summary.run.sourceDevice) ? (
           <View style={styles.healthPanel}>
             <View style={styles.healthHeader}>
@@ -106,6 +115,8 @@ const styles = StyleSheet.create({
   metricValue: { color: colors.text, fontSize: 24, fontWeight: "900" },
   metricLabel: { color: colors.muted },
   healthPanel: { borderTopWidth: 1, borderColor: colors.border, marginTop: 8, paddingTop: 14, gap: 12 },
+  scorePanel: { flexDirection: "row", gap: 12, borderTopWidth: 1, borderColor: colors.border, paddingTop: 14, marginTop: 6 },
+  safetyCopy: { color: colors.orange, lineHeight: 19, marginTop: 10, fontWeight: "700" },
   healthHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
   healthTitle: { color: colors.text, fontWeight: "900" },
   healthGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

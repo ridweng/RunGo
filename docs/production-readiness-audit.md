@@ -90,4 +90,11 @@ Still limited:
 - External credentials for production services were not available in this environment.
 - Native mobile health verification on physical devices cannot be completed in this workspace.
 - Deployment vendor-specific rollout remains manual by design (platform-agnostic repo).
+# Territory Gameplay Readiness Notes
 
+- GPS validation is intentionally baseline: too few points, impossible speed spikes, huge jumps, timestamp regressions, and poor accuracy are rejected or marked suspicious.
+- Anti-cheat is isolated in `TerritoryGameplayService.validateTrace` so stronger replay detection, device attestation, map matching, and manual review can be added later.
+- Redis caching is used for map state, city leaderboards, and admin territory metrics. Ownership changes invalidate leaderboard/admin keys and bump a city territory cache-version key. Full prefix invalidation is still a known limitation.
+- Safety copy is present in mobile and website surfaces, but legal review is still required before public launch.
+- The grid abstraction is replaceable with H3 later. Current implementation uses deterministic grid keys and hex-like polygons without a native dependency. A future PostGIS/H3 path is still recommended for large-scale city support.
+- Scheduled decay is still pending. Vulnerable state is currently derived from `lastReinforcedAt`; there is no background worker reducing control strength over time.

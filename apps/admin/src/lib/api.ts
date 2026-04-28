@@ -1,4 +1,4 @@
-import type { AdminOverviewDto, AdminUserDto, AuthResponseDto, ConquestDto, HealthAdminOverviewDto, HealthProviderDto, HealthSyncLogDto, PaginatedResult, RunDto, UsageMetricDto } from "@rungo/types";
+import type { AdminOverviewDto, AdminTerritoryMetricsDto, AdminUserDto, AuthResponseDto, ConquestDto, HealthAdminOverviewDto, HealthProviderDto, HealthSyncLogDto, PaginatedResult, RunDto, UsageMetricDto } from "@rungo/types";
 import type { TeamDto } from "@rungo/types";
 import { adminEnv } from "./env";
 
@@ -69,6 +69,7 @@ export const adminApi = {
     apiFetch<{ tableName: string; rows: unknown[]; total: number; page: number; pageSize: number }>(`/admin/database/tables/${name}?page=${page}&pageSize=${pageSize}`),
   runs: (page = 1, pageSize = 20) => apiFetch<PaginatedResult<RunDto>>(`/admin/runs?page=${page}&pageSize=${pageSize}`),
   conquests: (page = 1, pageSize = 20) => apiFetch<PaginatedResult<ConquestDto>>(`/admin/conquests?page=${page}&pageSize=${pageSize}`),
+  territoryMetrics: () => apiFetch<AdminTerritoryMetricsDto>("/admin/territory/metrics"),
   teams: () => apiFetch<TeamDto[]>("/admin/teams"),
   systemStatus: () => apiFetch<{ api: string; database: string; redis: string; timestamp: string }>("/admin/system/status"),
   healthOverview: () => apiFetch<HealthAdminOverviewDto>("/admin/health/overview"),

@@ -1,5 +1,5 @@
 import { calculateAveragePaceSecondsPerKm } from "@rungo/shared";
-import type { ConquestDto, GpsPoint, RunDto, UUID } from "@rungo/types";
+import type { GpsPoint, RunDto, UUID } from "@rungo/types";
 import { GpsConquestPolicy } from "../../domain/services/gps-conquest-policy";
 import { ForbiddenError, NotFoundError } from "../errors";
 import type {
@@ -11,6 +11,7 @@ import type {
   TrailRepositoryPort,
   UserRepositoryPort,
 } from "../ports/repositories";
+import { TerritoryGameplayService } from "../services/territory-gameplay.service";
 
 export class StartRunUseCase {
   constructor(
@@ -46,9 +47,11 @@ export class FinishRunUseCase {
     private readonly runs: RunRepositoryPort,
     private readonly conquests: ConquestRepositoryPort,
     private readonly metrics: MetricsRepositoryPort,
+    private readonly territoryGameplay: TerritoryGameplayService,
   ) {}
 
-  async execute(input: { userId: UUID; runId: UUID; gpsTrace: GpsPoint[] }): Promise<{ run: RunDto; conquests: ConquestDto[] }> {
+  async execute(input: { userId: UUID; runId: UUID; gpsTrace: GpsPoint[] }) {
+    if (!input.gpsTrace?.length) throw new ForbiddenError("GPS trace is required");
     const user = await this.users.findById(input.userId);
     if (!user || !user.isActive) throw new ForbiddenError("User is inactive");
     if (!user.teamId) throw new ForbiddenError("Join a team before claiming territory");
@@ -67,6 +70,11 @@ export class FinishRunUseCase {
     ]);
 
     const validation = this.policy.validate(input.gpsTrace, trails, territories);
+    const suspiciousReasons = this.territoryGameplay.validateTrace(input.gpsTrace);
+    if (suspiciousReasons.some((reason) => ["TOO_FEW_POINTS", "IMPOSSIBLE_SPEED_SPIKE", "HUGE_GPS_JUMP", "INVALID_TIMESTAMP_PROGRESSION", "UNREALISTIC_RUN_METRICS", "DUPLICATE_REPLAYED_TRACE"].includes(reason))) {
+      await this.territoryGameplay.recordSuspicious({ userId: user.id, runId: run.id, reasons: suspiciousReasons, metadata: { points: input.gpsTrace.length, rejected: true } });
+      throw new ForbiddenError("GPS trace failed validation. Move outdoors and try again.");
+    }
     const endedAt = new Date();
     const firstPoint = input.gpsTrace[0];
     const lastPoint = input.gpsTrace[input.gpsTrace.length - 1];
@@ -74,14 +82,22 @@ export class FinishRunUseCase {
     const durationSeconds = Math.max(1, Math.round((new Date(lastPoint.timestamp).getTime() - new Date(firstPoint.timestamp).getTime()) / 1000));
     const averagePace = calculateAveragePaceSecondsPerKm(validation.distanceMeters, durationSeconds);
 
-    const finishedRun = await this.runs.finish({
-      id: run.id,
-      endedAt,
-      distanceMeters: Math.round(validation.distanceMeters),
-      durationSeconds,
-      averagePace,
-      gpsTrace: input.gpsTrace,
-    });
+    let finishedRun;
+    try {
+      finishedRun = await this.runs.finish({
+        id: run.id,
+        endedAt,
+        distanceMeters: Math.round(validation.distanceMeters),
+        durationSeconds,
+        averagePace,
+        gpsTrace: input.gpsTrace,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === "RUN_ALREADY_FINISHED") {
+        throw new ForbiddenError("Run is already finished");
+      }
+      throw error;
+    }
 
     const conquests = await this.conquests.createMany({
       userId: user.id,
@@ -132,6 +148,17 @@ export class FinishRunUseCase {
       });
     }
 
-    return { run: finishedRun, conquests };
+    const conquestSummary = await this.territoryGameplay.finishRun({
+      userId: user.id,
+      teamId: user.teamId,
+      cityId: city.id,
+      runId: run.id,
+      trace: input.gpsTrace,
+    });
+    conquestSummary.averagePace = finishedRun.averagePace;
+    conquestSummary.durationSeconds = finishedRun.durationSeconds;
+    conquestSummary.distanceMeters = finishedRun.distanceMeters;
+
+    return { run: finishedRun, conquests, conquestSummary };
   }
 }

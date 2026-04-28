@@ -12,6 +12,7 @@ import { useRunStore } from "../state/runStore";
 import { colors } from "../theme/colors";
 import type { RootStackParamList } from "../navigation/types";
 import { useGpsAccess } from "../hooks/useGpsAccess";
+import { canStartRun, territoryStateFill, territoryStateStroke } from "../features/territory/territoryUi";
 
 const toLatLng = ([longitude, latitude]: [number, number]) => ({ latitude, longitude });
 const CONQUEST_RADIUS_METERS = 100;
@@ -32,6 +33,12 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
   );
   const trails = useQuery({ queryKey: ["trails", currentCity?.id], queryFn: () => api.trails(currentCity!.id), enabled: Boolean(currentCity) });
   const territories = useQuery({ queryKey: ["territories", currentCity?.id], queryFn: () => api.territories(currentCity!.id), enabled: Boolean(currentCity) });
+  const mapState = useQuery({
+    queryKey: ["map-state", currentCity?.id, location?.latitude?.toFixed(4), location?.longitude?.toFixed(4)],
+    queryFn: () => api.mapState({ ...(currentCity?.id ? { cityId: currentCity.id } : {}), lat: location!.latitude, lng: location!.longitude, radius: 1400 }),
+    enabled: Boolean(currentCity && location && hasGpsPermission),
+    refetchInterval: 30_000,
+  });
   const teams = useQuery({ queryKey: ["teams"], queryFn: api.teams });
   const receivedInvites = useQuery({ queryKey: ["team-invites", "received"], queryFn: api.receivedTeamInvites });
   const teamColors = new Map((teams.data ?? []).map((team) => [team.teamId, team.color]));
@@ -40,8 +47,9 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
   const permissionDenied = permission ? permission.status !== "granted" : false;
   const activeCity = currentCity ?? null;
   const mapVisible = hasGpsPermission && Boolean(location) && Boolean(currentCity);
-  const canStartRun = Boolean(currentCity) && hasGpsPermission && Boolean(location) && !starting;
+  const startRunEnabled = canStartRun({ hasGpsPermission, hasLocation: Boolean(location), hasCity: Boolean(currentCity), hasTeam: Boolean(user?.teamId), starting });
   const nearbyTerritory = useMemo(() => {
+    if (mapState.data?.eligibleTargets[0]) return { territory: { name: mapState.data.eligibleTargets[0].name, id: mapState.data.eligibleTargets[0].id }, distance: mapState.data.eligibleTargets[0].distanceMeters };
     if (!location || !territories.data) return null;
     return territories.data
       .map((territory) => ({ territory, distance: distanceMeters(location, polygonCenter(territory.geoJsonPolygon.coordinates[0] ?? [])) }))
@@ -83,9 +91,11 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
       Alert.alert(t("alerts.startRunFailed"), t("map.locationLoadingBody"));
       return;
     }
-    if (!canStartRun) {
+    if (!startRunEnabled) {
       if (!hasGpsPermission) {
         Alert.alert(t("alerts.locationRequired"), t("map.locationRequiredBody"));
+      } else if (!user?.teamId) {
+        Alert.alert(t("alerts.startRunFailed"), t("map.teamRequiredBody"));
       } else if (!location) {
         Alert.alert(t("alerts.locationRequired"), t("map.locationLoadingBody"));
       } else {
@@ -131,20 +141,29 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
           <Marker coordinate={location!} title={t("map.you")} pinColor={colors.cyan} />
           <Circle center={location!} radius={CONQUEST_RADIUS_METERS} strokeColor="rgba(56,232,255,0.95)" fillColor="rgba(56,232,255,0.14)" strokeWidth={2} />
           <Marker coordinate={{ latitude: activeCity.latitude, longitude: activeCity.longitude }} title={activeCity.name} pinColor={colors.lime} />
-          {trails.data?.map((trail) => (
+          {mapState.data?.cells.map((cell) => (
+            <Polygon
+              key={cell.id}
+              coordinates={(cell.polygonGeoJson.coordinates[0] ?? []).map(toLatLng)}
+              strokeColor={territoryStateStroke(cell.status, cell.ownerTeamId, user?.teamId ?? null, teamColors)}
+              fillColor={territoryStateFill(cell.status, cell.ownerTeamId, user?.teamId ?? null, teamColors)}
+              strokeWidth={cell.status === "PROTECTED_COOLDOWN" || cell.status === "CAPTURING" ? 3 : 1}
+            />
+          ))}
+          {(mapState.data?.trails ?? trails.data ?? []).map((trail) => (
             <Polyline
               key={trail.id}
               coordinates={trail.geoJsonPath.coordinates.map(toLatLng)}
-              strokeColor={trail.difficulty === "HARD" ? colors.rose : trail.difficulty === "MEDIUM" ? colors.orange : colors.cyan}
-              strokeWidth={5}
+              strokeColor={territoryStateStroke(trail.status ?? "NEUTRAL", trail.ownerTeamId ?? null, user?.teamId ?? null, teamColors)}
+              strokeWidth={trail.status === "VULNERABLE" ? 7 : 5}
             />
           ))}
-          {territories.data?.map((territory) => (
+          {(mapState.data?.zones ?? territories.data ?? []).map((territory) => (
             <Polygon
               key={territory.id}
               coordinates={(territory.geoJsonPolygon.coordinates[0] ?? []).map(toLatLng)}
-              strokeColor={territoryStroke(territory.controlledByTeamId, user?.teamId ?? null, teamColors)}
-              fillColor={territoryFill(territory.controlledByTeamId, user?.teamId ?? null, teamColors)}
+              strokeColor={territoryStateStroke(territory.status ?? "NEUTRAL", territory.controlledByTeamId, user?.teamId ?? null, teamColors)}
+              fillColor={territoryStateFill(territory.status ?? "NEUTRAL", territory.controlledByTeamId, user?.teamId ?? null, teamColors)}
               strokeWidth={nearbyTerritory?.territory.id === territory.id ? 4 : 2}
               tappable
               onPress={() => navigation.navigate("TerritoryDetails", { territoryId: territory.id })}
@@ -198,17 +217,38 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
       <View style={styles.bottomPanel}>
         <Text style={styles.panelTitle}>{mapVisible && nearbyTerritory ? t("map.territoryInRange", { name: nearbyTerritory.territory.name }) : t("map.territoryScanner")}</Text>
         <Text style={styles.panelCopy}>{mapVisible ? nearbyTerritory ? t("map.scannerNearby") : t("map.scannerDefault") : locationError ? t("map.locationReadFailed") : t("map.gpsRequiredCopy")}</Text>
+        {mapVisible && mapState.data ? (
+          <View style={styles.conquestStrip}>
+            <ConquestPill label={t("map.pillCells")} value={String(mapState.data.cells.length)} />
+            <ConquestPill label={t("map.pillHold")} value={`${mapState.data.rules.zoneHoldSeconds}s`} />
+            <ConquestPill label={t("map.pillTrail")} value={`${Math.round(mapState.data.rules.trailCompletionThreshold * 100)}%`} />
+          </View>
+        ) : null}
+        {mapVisible && mapState.data?.eligibleTargets.length ? (
+          <Text style={styles.panelHint}>{t("map.safetyHint")}</Text>
+        ) : null}
+        {mapVisible && mapState.isError ? <Text style={styles.panelHint}>{t("map.mapStateError")}</Text> : null}
+        {mapVisible && !mapState.isLoading && mapState.data && mapState.data.eligibleTargets.length === 0 ? <Text style={styles.panelHint}>{t("map.noNearbyTargets")}</Text> : null}
         {!mapVisible && !permissionDenied ? <Text style={styles.panelHint}>{t("map.locationLoadingBody")}</Text> : null}
         <Pressable
-          style={[styles.startButton, (!canStartRun || starting) && styles.startButtonDisabled]}
+          style={[styles.startButton, (!startRunEnabled || starting) && styles.startButtonDisabled]}
           onPress={startRun}
           accessibilityRole="button"
-          accessibilityState={{ disabled: !canStartRun || starting }}
+          accessibilityState={{ disabled: !startRunEnabled || starting }}
         >
           <Text style={styles.startLabel}>{starting ? t("map.starting") : nearbyTerritory && mapVisible ? t("map.startConquestRun") : t("map.startRun")}</Text>
         </Pressable>
-        {!canStartRun && !starting ? <Text style={styles.panelHint}>{t("map.startRunDisabled")}</Text> : null}
+        {!startRunEnabled && !starting ? <Text style={styles.panelHint}>{!user?.teamId ? t("map.teamRequiredBody") : t("map.startRunDisabled")}</Text> : null}
       </View>
+    </View>
+  );
+}
+
+function ConquestPill({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.conquestPill}>
+      <Text style={styles.pillValue}>{value}</Text>
+      <Text style={styles.pillLabel}>{label}</Text>
     </View>
   );
 }
@@ -272,6 +312,10 @@ const styles = StyleSheet.create({
   panelTitle: { color: colors.text, fontSize: 20, fontWeight: "900" },
   panelCopy: { color: colors.muted, marginTop: 6, lineHeight: 20 },
   panelHint: { color: colors.muted, marginTop: 8, fontSize: 12, lineHeight: 17 },
+  conquestStrip: { flexDirection: "row", gap: 8, marginTop: 12 },
+  conquestPill: { flex: 1, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: "rgba(8,10,15,0.55)", padding: 10 },
+  pillValue: { color: colors.text, fontWeight: "900", fontSize: 18 },
+  pillLabel: { color: colors.muted, fontSize: 11, textTransform: "uppercase", letterSpacing: 1 },
   startButton: { marginTop: 14, minHeight: 56, borderRadius: 8, backgroundColor: colors.lime, alignItems: "center", justifyContent: "center" },
   startButtonDisabled: { opacity: 0.42 },
   startLabel: { color: colors.ink, fontWeight: "900", fontSize: 17 },
@@ -310,16 +354,6 @@ const styles = StyleSheet.create({
   },
   settingsLabel: { color: colors.text, fontWeight: "800" },
 });
-
-function territoryStroke(controlledByTeamId: string | null, userTeamId: string | null, teamColors: Map<string, string>) {
-  if (controlledByTeamId && controlledByTeamId === userTeamId) return colors.success;
-  if (controlledByTeamId) return teamColors.get(controlledByTeamId) ?? colors.orange;
-  return colors.cyan;
-}
-
-function territoryFill(controlledByTeamId: string | null, userTeamId: string | null, teamColors: Map<string, string>) {
-  return `${territoryStroke(controlledByTeamId, userTeamId, teamColors)}2B`;
-}
 
 function polygonCenter(coordinates: [number, number][]) {
   const total = coordinates.reduce(

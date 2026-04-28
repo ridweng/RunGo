@@ -67,3 +67,16 @@ This repo includes:
 4. Verify production API URL and CORS allow-list.
 5. Update app metadata, privacy labels, and screenshots.
 6. Complete legal docs (Terms/Privacy Policy placeholders replacement).
+# Territory Manual QA
+
+Before a mobile release, manually test in London and Santiago seed data:
+
+1. Claim neutral territory by starting a run and passing through an unowned hex-like cell shown on the map.
+2. Reinforce own territory by running through an owned cell or zone for the same team.
+3. Steal enemy territory by completing the requirement after cooldown/vulnerability permits it.
+4. Capture a zone by staying inside its polygon for the configured hold time, default 30 seconds.
+5. Complete a trail by covering at least the configured threshold, default 70%.
+6. Finish the run and confirm claimed, stolen, reinforced, points earned, and team contribution are shown.
+7. Deny GPS permission and confirm the map is hidden, Start Run is disabled, and Open Location Settings is available.
+8. Remove team assignment and confirm Start Run remains visible but disabled with the team-required message.
+9. Confirm safety copy is visible before or during conquest flows: run safely, do not trespass, avoid unsafe/private areas, and obey local laws.

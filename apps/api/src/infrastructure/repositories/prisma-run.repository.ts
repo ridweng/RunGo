@@ -25,8 +25,8 @@ export class PrismaRunRepository implements RunRepositoryPort {
   }
 
   async finish(input: Parameters<RunRepositoryPort["finish"]>[0]) {
-    const run = await this.prisma.run.update({
-      where: { id: input.id },
+    const result = await this.prisma.run.updateMany({
+      where: { id: input.id, status: "STARTED" },
       data: {
         endedAt: input.endedAt,
         distanceMeters: input.distanceMeters,
@@ -35,6 +35,10 @@ export class PrismaRunRepository implements RunRepositoryPort {
         gpsTrace: input.gpsTrace,
         status: "COMPLETED",
       },
+    });
+    if (result.count !== 1) throw new Error("RUN_ALREADY_FINISHED");
+    const run = await this.prisma.run.findUniqueOrThrow({
+      where: { id: input.id },
     });
     return toRunDto(run);
   }

@@ -81,6 +81,10 @@ export const toTrailDto = (trail: Trail): TrailDto => ({
   estimatedDurationMinutes: trail.estimatedDurationMinutes,
   geoJsonPath: trail.geoJsonPath as unknown as GeoJsonLineString,
   source: trail.source,
+  ownerTeamId: trail.ownerTeamId,
+  controlStrength: trail.controlStrength,
+  status: trail.status,
+  completionThreshold: 0.7,
 });
 
 export const toTrailEntity = (trail: Trail): TrailEntity => ({
@@ -94,6 +98,10 @@ export const toTerritoryDto = (territory: Territory): TerritoryDto => ({
   name: territory.name,
   geoJsonPolygon: territory.geoJsonPolygon as unknown as GeoJsonPolygon,
   controlledByTeamId: territory.controlledByTeamId,
+  controlStrength: territory.controlStrength,
+  status: territory.status,
+  holdSeconds: territory.holdSeconds,
+  protectionExpiresAt: territory.protectionExpiresAt?.toISOString() ?? null,
 });
 
 export const toTerritoryEntity = (territory: Territory): TerritoryEntity => ({

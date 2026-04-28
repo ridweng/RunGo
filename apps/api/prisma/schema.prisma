@@ -88,6 +88,24 @@ enum TeamInviteStatus {
   EXPIRED
 }
 
+enum TerritoryStatus {
+  NEUTRAL
+  OWNED_BY_MY_TEAM
+  OWNED_BY_ENEMY
+  CONTESTED
+  VULNERABLE
+  CAPTURING
+  PROTECTED_COOLDOWN
+}
+
+enum TerritoryEventType {
+  CLAIM
+  STEAL
+  REINFORCE
+  CONTEST
+  DECAY
+}
+
 model User {
   id             String       @id @default(uuid()) @db.Uuid
   email          String       @unique
@@ -110,6 +128,8 @@ model User {
   emailVerificationTokenExpiresAt DateTime?
   runs           Run[]
   conquests      Conquest[]
+  territoryEvents TerritoryEvent[]
+  suspiciousActivities SuspiciousActivity[]
   refreshTokens  RefreshToken[]
   usageEvents    UsageEvent[]
   healthConnections HealthConnection[]
@@ -148,6 +168,9 @@ model Team {
   createdAt   DateTime    @default(now())
   users       User[]
   territories Territory[] @relation("TerritoryControl")
+  territoryCells TerritoryCell[]
+  controlledTrails Trail[] @relation("TrailControl")
+  territoryEvents TerritoryEvent[]
   conquests   Conquest[]
   invites     TeamInvite[]
 
@@ -190,6 +213,8 @@ model City {
   createdAt   DateTime    @default(now())
   trails      Trail[]
   territories Territory[]
+  territoryCells TerritoryCell[]
+  captureRuleConfigs CaptureRuleConfig[]
   runs        Run[]
   conquests   Conquest[]
 
@@ -207,11 +232,23 @@ model Trail {
   estimatedDurationMinutes Int
   geoJsonPath              Json
   source                   String
+  ownerTeamId              String?     @db.Uuid
+  ownerTeam                Team?       @relation("TrailControl", fields: [ownerTeamId], references: [id], onDelete: SetNull)
+  controlStrength          Int         @default(0)
+  status                   TerritoryStatus @default(NEUTRAL)
+  lastCapturedAt           DateTime?
+  lastReinforcedAt         DateTime?
+  protectionExpiresAt      DateTime?
   createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @updatedAt
   conquests                Conquest[]
+  territoryEvents          TerritoryEvent[]
 
   @@unique([cityId, name])
   @@index([cityId])
+  @@index([ownerTeamId])
+  @@index([status])
+  @@index([lastReinforcedAt])
 }
 
 model Territory {
@@ -222,13 +259,51 @@ model Territory {
   geoJsonPolygon     Json
   controlledByTeamId String?    @db.Uuid
   controlledByTeam   Team?      @relation("TerritoryControl", fields: [controlledByTeamId], references: [id], onDelete: SetNull)
+  controlStrength    Int        @default(0)
+  status             TerritoryStatus @default(NEUTRAL)
+  holdSeconds        Int        @default(30)
+  lastCapturedAt     DateTime?
+  lastReinforcedAt   DateTime?
+  protectionExpiresAt DateTime?
   createdAt          DateTime   @default(now())
   updatedAt          DateTime   @updatedAt
   conquests          Conquest[]
+  territoryEvents    TerritoryEvent[]
 
   @@unique([cityId, name])
   @@index([cityId])
   @@index([controlledByTeamId])
+  @@index([status])
+  @@index([lastReinforcedAt])
+}
+
+model TerritoryCell {
+  id                  String          @id @default(uuid()) @db.Uuid
+  cityId              String          @db.Uuid
+  city                City            @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  h3Index             String?
+  gridKey             String
+  centerLat           Float
+  centerLng           Float
+  polygonGeoJson      Json
+  ownerTeamId         String?         @db.Uuid
+  ownerTeam           Team?           @relation(fields: [ownerTeamId], references: [id], onDelete: SetNull)
+  controlStrength     Int             @default(0)
+  status              TerritoryStatus @default(NEUTRAL)
+  lastCapturedAt      DateTime?
+  lastReinforcedAt    DateTime?
+  protectionExpiresAt DateTime?
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+  territoryEvents     TerritoryEvent[]
+
+  @@unique([cityId, gridKey])
+  @@index([cityId])
+  @@index([ownerTeamId])
+  @@index([status])
+  @@index([h3Index])
+  @@index([gridKey])
+  @@index([lastReinforcedAt])
 }
 
 model Run {
@@ -256,6 +331,8 @@ model Run {
   sourceDevice    String?
   createdAt       DateTime    @default(now())
   conquests       Conquest[]
+  territoryEvents TerritoryEvent[]
+  suspiciousActivities SuspiciousActivity[]
 
   @@index([userId, createdAt])
   @@index([userId])
@@ -265,6 +342,69 @@ model Run {
   @@index([startedAt])
   @@index([externalProvider])
   @@unique([externalProvider, externalWorkoutId])
+}
+
+model TerritoryEvent {
+  id                  String             @id @default(uuid()) @db.Uuid
+  userId              String             @db.Uuid
+  user                User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  teamId              String             @db.Uuid
+  team                Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  territoryCellId     String?            @db.Uuid
+  territoryCell       TerritoryCell?      @relation(fields: [territoryCellId], references: [id], onDelete: SetNull)
+  trailId             String?            @db.Uuid
+  trail               Trail?             @relation(fields: [trailId], references: [id], onDelete: SetNull)
+  territoryId         String?            @db.Uuid
+  territory           Territory?         @relation(fields: [territoryId], references: [id], onDelete: SetNull)
+  runId               String             @db.Uuid
+  run                 Run                @relation(fields: [runId], references: [id], onDelete: Cascade)
+  type                TerritoryEventType
+  previousOwnerTeamId String?            @db.Uuid
+  newOwnerTeamId      String?            @db.Uuid
+  pointsAwarded       Int                @default(0)
+  createdAt           DateTime           @default(now())
+
+  @@index([runId])
+  @@index([userId])
+  @@index([teamId])
+  @@index([createdAt])
+  @@index([territoryCellId])
+  @@index([trailId])
+  @@index([territoryId])
+  @@index([type])
+}
+
+model CaptureRuleConfig {
+  id                       String   @id @default(uuid()) @db.Uuid
+  cityId                   String?  @db.Uuid
+  city                     City?    @relation(fields: [cityId], references: [id], onDelete: Cascade)
+  hexClaimRadiusMeters     Int      @default(100)
+  zoneHoldSeconds          Int      @default(30)
+  trailCompletionThreshold Float    @default(0.7)
+  stealThreshold           Int      @default(60)
+  decayHours               Int      @default(24)
+  cooldownMinutes          Int      @default(15)
+  vulnerabilityHours       Int      @default(72)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  @@index([cityId])
+}
+
+model SuspiciousActivity {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  runId        String?  @db.Uuid
+  run          Run?     @relation(fields: [runId], references: [id], onDelete: SetNull)
+  reason       String
+  severity     String
+  metadataJson Json
+  createdAt    DateTime @default(now())
+
+  @@index([runId])
+  @@index([userId])
+  @@index([createdAt])
 }
 
 model HealthConnection {

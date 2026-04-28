@@ -10,6 +10,17 @@ RunGo is a territory-conquest running platform with a React Native/Expo mobile a
 - Health integration abstraction (Apple Health / Health Connect / mock)
 - SEO-focused static website
 
+## Territory Gameplay
+
+- Hex-like cells: GPS traces are mapped into replaceable internal grid cells of roughly 60m-100m. Passing through a valid cell can claim, reinforce, contest, or steal it for the runner's team.
+- Trails: seeded and user-created trails can be conquered by completing the configured path threshold. The default threshold is 70%.
+- Zones and landmarks: fixed polygons require the runner to enter and remain inside for the configured hold time. The default hold time is 30 seconds.
+- Scoring: neutral cell +10, reinforcement +3, enemy steal +25, completed trail +50, captured zone +40, and exploration +5.
+- Fair play: the API rejects too-short traces, impossible speed spikes, huge jumps, non-increasing timestamps, duplicate replayed traces, and unrealistic run metrics. Poor GPS accuracy is recorded as suspicious. Suspicious candidates are visible in admin.
+- Safety: territory availability is a game layer, not a route recommendation. Run safely, do not trespass, avoid unsafe/private areas, and obey local laws and traffic rules.
+
+See [territory-gameplay-qa.md](/Users/ignaciokaiser/Desktop/mines/RunGo/docs/territory-gameplay-qa.md) for the current rule summary, QA checklist, automated coverage, and known gaps.
+
 ## Architecture Summary
 
 - `apps/api`: NestJS API with hexagonal layering (`domain` / `application` / `infrastructure` / `interfaces`)

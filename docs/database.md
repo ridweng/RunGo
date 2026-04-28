@@ -52,4 +52,18 @@ Planned upgrade path:
 2. Backfill geometry from JSONB.
 3. Introduce geospatial indexes.
 4. Shift query paths to geometry columns and deprecate JSONB lookup logic.
+# Territory Gameplay Tables
 
+The conquest model adds backend-owned tables in Prisma:
+
+- `TerritoryCell`: hex-like grid cell with `gridKey`, optional `h3Index`, center point, polygon GeoJSON, owner team, control strength, status, last capture/reinforcement, and cooldown expiry.
+- `TerritoryEvent`: immutable event log for `CLAIM`, `STEAL`, `REINFORCE`, `CONTEST`, and `DECAY`; links to user, team, run, and one of cell/trail/zone.
+- `CaptureRuleConfig`: global or city-specific capture settings for claim radius, zone hold seconds, trail completion threshold, steal threshold, decay, cooldown, and vulnerability.
+- `SuspiciousActivity`: admin-visible GPS validation findings linked to user and optionally run.
+
+Existing `Trail` and `Territory` rows now include owner/control state so seeded trails and landmark zones can be conquered alongside cells.
+
+Indexes exist for city, owner team, status, grid key, run, user, team, event creation time, and last reinforced timestamps.
+
+Seed data includes London and Santiago capture configs, cells, trails, zones, sample team ownership, and sample territory events. `SEED_MODE=reset` remains blocked in production.
+`SEED_MODE=append` is intentionally safe rather than smart: if city fixtures already exist, the seed exits instead of duplicating territory cells, events, or capture configs.
