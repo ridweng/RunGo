@@ -11,19 +11,69 @@ const mobileEnv = mobileEnvSchema.parse({
 });
 
 const API_URL = mobileEnv.EXPO_PUBLIC_API_URL;
+const API_TIMEOUT_MS = 8_000;
+
+function debugLog(event: string, data?: Record<string, unknown>) {
+  if (!__DEV__) return;
+  console.log(
+    `[RunGo API] ${event}`,
+    JSON.stringify({
+      apiUrl: API_URL,
+      ...(data ?? {}),
+    }),
+  );
+}
+
+function buildTimeoutSignal(existingSignal?: AbortSignal) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+
+  if (existingSignal) {
+    if (existingSignal.aborted) controller.abort();
+    else existingSignal.addEventListener("abort", () => controller.abort(), { once: true });
+  }
+
+  return {
+    signal: controller.signal,
+    cleanup: () => clearTimeout(timeout),
+  };
+}
+
+function toNetworkError(error: unknown) {
+  if (error instanceof Error && error.name === "AbortError") {
+    return new Error(`Timed out reaching API at ${API_URL}`);
+  }
+  if (error instanceof Error && error.message.toLowerCase().includes("network request failed")) {
+    return new Error(`Could not reach API at ${API_URL}`);
+  }
+  return error;
+}
 
 async function refreshToken() {
   const storedRefreshToken = await tokenStorage.getRefreshToken();
   if (!storedRefreshToken) throw new Error("Missing refresh token");
+  debugLog("refresh:start");
 
-  const response = await fetch(`${API_URL}/auth/refresh`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refreshToken: storedRefreshToken }),
-  });
+  const { signal, cleanup } = buildTimeoutSignal();
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken: storedRefreshToken }),
+      signal,
+    });
+  } catch (error) {
+    debugLog("refresh:error", { message: error instanceof Error ? error.message : "unknown" });
+    throw toNetworkError(error);
+  } finally {
+    cleanup();
+  }
+  debugLog("refresh:response", { status: response.status });
   if (!response.ok) throw new Error("Session expired");
   const data = (await response.json()) as AuthResponseDto;
   await tokenStorage.set(data.accessToken, data.refreshToken);
+  debugLog("refresh:success");
   return data.accessToken;
 }
 
@@ -31,10 +81,23 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, ret
   const headers = new Headers(options.headers);
   headers.set("Content-Type", "application/json");
   const token = await tokenStorage.getAccessToken();
+  const storedRefreshToken = retry ? await tokenStorage.getRefreshToken() : null;
   if (token) headers.set("Authorization", `Bearer ${token}`);
+  debugLog("request:start", { path, method: options.method ?? "GET", hasAccessToken: Boolean(token), hasRefreshToken: Boolean(storedRefreshToken), retry });
 
-  const response = await fetch(`${API_URL}${path}`, { ...options, headers });
-  if (response.status === 401 && retry) {
+  const { signal, cleanup } = buildTimeoutSignal(options.signal ?? undefined);
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, { ...options, headers, signal });
+  } catch (error) {
+    debugLog("request:error", { path, method: options.method ?? "GET", message: error instanceof Error ? error.message : "unknown" });
+    throw toNetworkError(error);
+  } finally {
+    cleanup();
+  }
+  debugLog("request:response", { path, method: options.method ?? "GET", status: response.status });
+  if (response.status === 401 && retry && storedRefreshToken) {
+    debugLog("request:refresh", { path });
     await refreshToken();
     return apiRequest<T>(path, options, false);
   }
@@ -47,6 +110,7 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}, ret
     if (typeof message === "string" && message.includes("Cannot GET")) {
       throw new Error("Verification check endpoint was not found. Rebuild and restart the API container.");
     }
+    debugLog("request:failed", { path, method: options.method ?? "GET", status: response.status, message });
     throw new Error(message ?? "Request failed");
   }
   return response.json() as Promise<T>;

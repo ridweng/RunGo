@@ -49,7 +49,7 @@ Anti-cheat thresholds:
 
 1. Reset local DB, run migrations, then seed.
 2. Log in as a user with a team in London.
-3. Confirm the main map centers on GPS, shows the 100m radius, and does not crash if nearby targets are empty.
+3. Confirm the main map stays centered on GPS, cannot be dragged away, allows pinch zoom, clamps zoom-out near a 350m visible radius, shows the 100m radius, and does not crash if nearby targets are empty.
 4. Deny GPS and confirm the map is hidden, Start Run stays visible but disabled, and the settings CTA appears.
 5. Remove the user's team assignment and confirm Start Run is disabled with the team-required message.
 6. Start a run and move through a neutral cell. Finish the run and confirm a claimed cell plus points in the conquest summary.
@@ -88,6 +88,8 @@ Practical mobile helper coverage:
 - Conquest summary formatting
 - Start Run disabled when GPS is unavailable
 - Dev GPS simulator gating helper
+- Locked-center map interaction props and zoom-out clamp
+- Real/simulated location centering helpers
 - Simulated point generation timestamps
 - Simulated movement math
 
@@ -102,14 +104,17 @@ Use the simulator only with:
 Recommended local flow:
 
 1. Seed or register the configured dev account.
-2. Log into mobile with that account and confirm the `Dev GPS` overlay is visible.
+2. Log into mobile with that account and confirm the compact floating `Dev` button is visible, showing `REAL` or `SIM`.
 3. Jump to London and confirm the map state refreshes around the seeded territory.
-4. Move with the joystick at walk, jog, and run presets and confirm the coordinate readout changes.
-5. Start a run, move with the simulator, finish, and confirm the run is stored as `SIMULATED`.
-6. Jump to Santiago and repeat claim / reinforce / steal checks without leaving the simulator.
-7. Toggle poor GPS accuracy and confirm suspicious/debug output changes.
-8. Toggle simulated GPS denied and confirm the map gate behaves like a denied permission state without changing OS settings.
-9. Disable the simulator or reset to real GPS and confirm the location source returns to `REAL`.
+4. Expand the overlay and confirm only one tab is visible at a time: `GPS` or `Debug`.
+5. Move with the direction pad at walk, jog, run, and custom speed presets and confirm the active/simulated coordinate readouts change and the map remains centered.
+6. Tap empty map space while simulator mode is enabled and confirm the simulated player jumps there, the marker/radius update, and the toast appears.
+7. Start a run, move with the simulator, finish, and confirm the run is stored as `SIMULATED`.
+8. Jump to Santiago and repeat claim / reinforce / steal checks without leaving the simulator.
+9. Toggle poor GPS accuracy and confirm suspicious/debug output changes.
+10. Toggle simulated GPS denied and confirm the map gate behaves like a denied permission state without changing OS settings.
+11. Disable the simulator or reset to real GPS and confirm the location source returns to `REAL`.
+12. Log in as a normal user or set `EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR=false` and confirm no `Dev` button, joystick, tap-to-move, coordinates, or gameplay debug panel render.
 
 ## Remaining gaps
 

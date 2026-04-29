@@ -11,7 +11,7 @@ export default [
       ".next/**",
       ".turbo/**",
       "apps/mobile/android/**",
-      "apps/mobile/ios/**"
+      "ios/**"
     ]
   },
   js.configs.recommended,

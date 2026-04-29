@@ -59,6 +59,7 @@ target 'rungo' do
 
       target.build_configurations.each do |config|
         config.build_settings['CLANG_CXX_LANGUAGE_STANDARD'] = 'c++17'
+        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = ['$(inherited)', 'FMT_USE_CONSTEVAL=0']
       end
     end
 
@@ -75,6 +76,20 @@ target 'rungo' do
         "#elif FMT_GCC_VERSION >= 1002 || FMT_CLANG_VERSION >= 1101\n#  define FMT_USE_CONSTEVAL 0"
       )
       File.write(fmt_base_header, fmt_base_contents)
+    end
+
+    fmt_format_inl_header = File.join(installer.sandbox.root, 'fmt/include/fmt/format-inl.h')
+    if File.exist?(fmt_format_inl_header)
+      File.chmod(0644, fmt_format_inl_header)
+      fmt_format_inl_contents = File.read(fmt_format_inl_header)
+      fmt_format_inl_contents.gsub!('FMT_STRING("{}{}")', 'fmt::runtime("{}{}")')
+      fmt_format_inl_contents.gsub!('FMT_STRING("cannot write to file")', 'fmt::runtime("cannot write to file")')
+      fmt_format_inl_contents.gsub!('FMT_STRING("{:x}")', 'fmt::runtime("{:x}")')
+      fmt_format_inl_contents.gsub!('FMT_STRING("{:08x}")', 'fmt::runtime("{:08x}")')
+      fmt_format_inl_contents.gsub!('FMT_STRING("p{}")', 'fmt::runtime("p{}")')
+      fmt_format_inl_contents.gsub!('FMT_STRING("getc failed")', 'fmt::runtime("getc failed")')
+      fmt_format_inl_contents.gsub!('FMT_STRING("ungetc failed")', 'fmt::runtime("ungetc failed")')
+      File.write(fmt_format_inl_header, fmt_format_inl_contents)
     end
 
     # This is necessary for Xcode 14, because it signs resource bundles by default

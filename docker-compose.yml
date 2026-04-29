@@ -20,6 +20,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: rungo-redis
+    working_dir: /
     command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
     ports:
       - "6379:6379"
@@ -72,6 +73,8 @@ services:
       MAIL_FROM: no-reply@rungo.local
       APP_PUBLIC_URL: http://localhost:3001
       EMAIL_VERIFICATION_TOKEN_TTL_MINUTES: 60
+      ENABLE_DEV_GPS_SIMULATOR: true
+      DEV_GPS_SIMULATOR_EMAIL: alex.runner@example.com
     ports:
       - "3001:3001"
     depends_on:

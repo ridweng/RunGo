@@ -17,6 +17,8 @@ export type MovementVector = {
   y: number;
 };
 
+export const JOYSTICK_RADIUS_PX = 44;
+
 export type LocationPoint = {
   latitude: number;
   longitude: number;
@@ -37,6 +39,14 @@ export const clampVector = (vector: MovementVector, max = 1): MovementVector => 
   if (!length || length <= max) return vector;
   return { x: vector.x / length, y: vector.y / length };
 };
+
+export const isMovementVectorActive = (vector: MovementVector) => Math.abs(vector.x) > 0.01 || Math.abs(vector.y) > 0.01;
+
+export const vectorFromJoystickGesture = (dx: number, dy: number, radiusPx = JOYSTICK_RADIUS_PX): MovementVector =>
+  clampVector({
+    x: dx / radiusPx,
+    y: -dy / radiusPx,
+  });
 
 export const advanceSimulatedCoordinates = (
   point: LocationPoint,
@@ -60,6 +70,32 @@ export const advanceSimulatedCoordinates = (
     ...(point.altitudeMeters != null ? { altitudeMeters: point.altitudeMeters } : {}),
   };
 };
+
+export const moveSimulatedPointTo = (point: LocationPoint | null, coordinate: Pick<LocationPoint, "latitude" | "longitude">, accuracyMeters = 6): LocationPoint => ({
+  latitude: coordinate.latitude,
+  longitude: coordinate.longitude,
+  accuracyMeters,
+  ...(point?.altitudeMeters != null ? { altitudeMeters: point.altitudeMeters } : {}),
+  ...(point?.speedMetersPerSecond != null ? { speedMetersPerSecond: point.speedMetersPerSecond } : {}),
+});
+
+export function distanceBetweenPointsMeters(a: Pick<LocationPoint, "latitude" | "longitude">, b: Pick<LocationPoint, "latitude" | "longitude">) {
+  const dLat = ((b.latitude - a.latitude) * Math.PI) / 180;
+  const dLon = ((b.longitude - a.longitude) * Math.PI) / 180;
+  const lat1 = (a.latitude * Math.PI) / 180;
+  const lat2 = (b.latitude * Math.PI) / 180;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+}
+
+export function vectorTowardTarget(current: Pick<LocationPoint, "latitude" | "longitude">, target: Pick<LocationPoint, "latitude" | "longitude">): MovementVector {
+  const northMeters = ((target.latitude - current.latitude) * Math.PI * EARTH_RADIUS_METERS) / 180;
+  const eastMeters = (((target.longitude - current.longitude) * Math.PI) / 180) * EARTH_RADIUS_METERS * Math.cos((current.latitude * Math.PI) / 180);
+  return clampVector({
+    x: eastMeters,
+    y: northMeters,
+  });
+}
 
 export const snapshotToPoint = (snapshot: GpsLocationSnapshot | null, accuracyOverride?: number): LocationPoint | null => {
   if (!snapshot) return null;

@@ -200,7 +200,7 @@ Verification endpoints:
 
 Authenticated users can send team invitations from the mobile team screen. Invites are sent by email, stored with pending/accepted/declined state, and attached to a matching user if that email signs up later. Pending received invites show as a badge on the top-left team button in the map view.
 
-The mobile map shows current location, a visible 100m conquest radius, team-colored territories, and nearby eligible zones. The client only surfaces eligibility and starts the run flow; the API still validates conquests from the submitted GPS trace before creating territory or trail conquests.
+The mobile map shows current location, a visible 100m conquest radius, team-colored cells/trails/zones, and nearby eligible targets. The map is locked to the current real GPS point, or to the simulated point when the developer GPS simulator is active. Manual dragging is disabled, pinch zoom remains enabled, and zoom-out is clamped to roughly a 350m visible radius around the runner. The clamp is based on latitude/longitude deltas, so the exact meter radius varies slightly by latitude and device viewport. The client only surfaces eligibility and starts the run flow; the API still validates conquests from the submitted GPS trace before creating territory or trail conquests.
 
 ## Developer GPS Simulator
 
@@ -217,14 +217,27 @@ DEV_GPS_SIMULATOR_EMAIL=alex.runner@example.com
 EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR=true
 ```
 
-Then reseed or register/login with that configured email. The map will show a `Dev GPS` overlay with:
+Then reseed or register/login with that configured email. The map will show a small floating `Dev` button with a `REAL` or `SIM` status badge. Expanding it opens one compact bottom sheet with `GPS` and `Debug` tabs instead of overlapping panels.
 
+`GPS` tab:
+
+- simulator enable / disable
+- real, simulated, and active coordinate readouts
 - walk / jog / run presets plus custom m/s
-- joystick movement
+- direction pad for held movement
+- tap-to-move on empty map space while simulator mode is enabled
 - reset to real GPS
 - center / copy coordinates
 - jump to seeded London / Santiago areas
-- gameplay debug actions and local cache reset controls
+
+`Debug` tab:
+
+- nearest cell / trail / zone
+- target distance and claim / reinforce / steal eligibility
+- conquest radius, zone progress, map fetch status
+- last conquest summary and GPS validation status
+- team / city identifiers
+- refresh, logging, run-cache clear, map-cache clear, poor-accuracy, and denied-GPS toggles
 
 Security rules:
 
@@ -233,6 +246,7 @@ Security rules:
 - simulated runs are marked `locationSource=SIMULATED` and `isDevSimulated=true`
 - the API rejects simulated traces unless `ENABLE_DEV_GPS_SIMULATOR=true` and the user capability is true
 - production builds should keep all three simulator env vars false/empty
+- do not enable the simulator in production or public test builds
 
 ## Mobile Simulator with Dockerized API
 

@@ -22,8 +22,18 @@ EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR=true
 
 Notes:
 - the mobile overlay renders only when the authenticated account receives `canUseDevGpsSimulator=true`
-- use the on-map `Dev GPS` joystick to move, jump to London/Santiago, reset to real GPS, and inspect gameplay debug state
+- use the floating `Dev` button to open the bottom-sheet developer overlay
+- the overlay has separate `GPS` and `Debug` tabs, so both panels never cover the map at the same time
+- `GPS` includes enable/disable, real/simulated coordinates, walk/jog/run/custom speed, held gamepad movement, tap-to-move on empty map space, reset, center, copy, and jump shortcuts
+- `Debug` includes gameplay state, map fetch state, conquest summary, GPS validation state, cache actions, poor-accuracy toggle, and denied-GPS simulation
 - keep the flag off for public builds
+
+## Main Map Behavior
+
+- The main map is locked to the active location source: real GPS by default, simulated GPS when the developer simulator is enabled.
+- Manual panning is disabled with `react-native-maps` scroll gestures off. Pinch zoom remains enabled.
+- Zoom-out is clamped to an approximate 350m visible radius around the runner by limiting latitude/longitude deltas. The exact visible meters can vary slightly by latitude, aspect ratio, and map provider, but the controlled region recenters after location and zoom updates.
+- Start Run remains visible and is disabled when GPS/location/city/team prerequisites are unavailable. Denied GPS continues to show the GPS-required empty state.
 
 ## Android Emulator
 
@@ -35,11 +45,27 @@ Notes:
 
 - API URL usually `http://localhost:3001`
 - Enable location simulation route during run-tracking tests
+- For developer simulator QA, log into the configured dev account, open `Dev`, jump to London or Santiago, move with the gamepad, tap-to-move on empty map space, and verify the map remains centered while zooming.
+- The canonical native project lives at repo root: `ios/`
+- Run iOS commands from repo root with `npm run ios`, not from `apps/mobile/ios`
+
+## iOS Troubleshooting
+
+If Xcode fails with `PrivacyInfo.xcprivacy` missing for `react-native-maps-ReactNativeMapsPrivacy`:
+
+1. Confirm there is only one native iOS tree in the repo: `ios/`
+2. Reinstall workspace dependencies from repo root: `npm install`
+3. Rebuild CocoaPods from repo root `ios/`:
+   `cd ios && rm -rf Pods Podfile.lock && pod install`
+4. Clear Xcode DerivedData:
+   `rm -rf ~/Library/Developer/Xcode/DerivedData`
+5. Retry from repo root:
+   `npm run ios -- --device`
 
 ## Production API Setup
 
 Set `EXPO_PUBLIC_API_URL` to HTTPS production API origin before EAS builds.
-Keep `EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR=false` for production.
+Keep `ENABLE_DEV_GPS_SIMULATOR=false`, `DEV_GPS_SIMULATOR_EMAIL=`, and `EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR=false` for production. Do not ship public builds with developer GPS tools enabled.
 
 ## Multilingual Support
 

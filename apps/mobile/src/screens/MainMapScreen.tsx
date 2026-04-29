@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Alert, ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import MapView, { Circle, Marker, Polygon, Polyline } from "react-native-maps";
+import { Alert, ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import MapView, { Circle, Marker, Polygon, Polyline, type MapPressEvent, type Region } from "react-native-maps";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useTranslation } from "react-i18next";
-import { Crosshair, LocateFixed, Settings, Trophy, UserRound } from "lucide-react-native";
+import { LocateFixed, Settings, Trophy, UserRound } from "lucide-react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { api } from "../services/api";
 import { useAuthStore } from "../state/authStore";
@@ -12,15 +12,15 @@ import { useRunStore } from "../state/runStore";
 import { colors } from "../theme/colors";
 import type { RootStackParamList } from "../navigation/types";
 import { canStartRun, territoryStateFill, territoryStateStroke } from "../features/territory/territoryUi";
+import { DevGpsOverlay } from "../features/devGps/DevGpsOverlay";
 import { useLocationSource } from "../features/devGps/DevGpsSimulatorProvider";
+import { canUseTapToMove, type DevOverlayTab } from "../features/devGps/devOverlay";
+import { selectMarkerCoordinate } from "../features/devGps/locationSource";
+import { isMovementVectorActive, vectorFromJoystickGesture } from "../features/devGps/simulatorMath";
+import { buildLockedMapRegion, clampLockedMapRegion, lockedMapInteractionProps, shouldRecenterLockedMap, type MapPoint } from "../features/map/mapControl";
 
 const toLatLng = ([longitude, latitude]: [number, number]) => ({ latitude, longitude });
 const CONQUEST_RADIUS_METERS = 100;
-const speedPresetLabels = {
-  walk: "map.devGpsWalk",
-  jog: "map.devGpsJog",
-  run: "map.devGpsRun",
-} as const;
 
 export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackParamList, "MainMap">) {
   const { t } = useTranslation();
@@ -35,11 +35,15 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
   const setLastFinishError = useRunStore((state) => state.setLastFinishError);
   const [starting, setStarting] = useState(false);
   const [customSpeedInput, setCustomSpeedInput] = useState("3");
+  const [devToolsExpanded, setDevToolsExpanded] = useState(false);
+  const [devOverlayTab, setDevOverlayTab] = useState<DevOverlayTab>("GPS");
+  const [simulatorToast, setSimulatorToast] = useState<string | null>(null);
+  const [lockedRegion, setLockedRegion] = useState<Region | null>(null);
   const mapRef = useRef<MapView | null>(null);
-  const centeredOnceRef = useRef(false);
+  const previousCenteredLocationRef = useRef<MapPoint | null>(null);
   const {
     permissionLoading,
-    location,
+    activeLocation,
     locationLoading,
     locationError,
     requestPermission,
@@ -55,14 +59,18 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
     setSpeedPreset,
     setCustomSpeedMetersPerSecond,
     speedMetersPerSecond,
+    joystickVector,
     setJoystickVector,
     resetToRealGps,
     jumpToLondon,
     jumpToSantiago,
+    moveToPoint,
     poorAccuracyEnabled,
     setPoorAccuracyEnabled,
     simulateDeniedEnabled,
     setSimulateDeniedEnabled,
+    realLocation,
+    simulatedLocation,
   } = useLocationSource();
   const cities = useQuery({ queryKey: ["cities"], queryFn: api.cities });
   const currentCity = useMemo(
@@ -72,9 +80,9 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
   const trails = useQuery({ queryKey: ["trails", currentCity?.id], queryFn: () => api.trails(currentCity!.id), enabled: Boolean(currentCity) });
   const territories = useQuery({ queryKey: ["territories", currentCity?.id], queryFn: () => api.territories(currentCity!.id), enabled: Boolean(currentCity) });
   const mapState = useQuery({
-    queryKey: ["map-state", currentCity?.id, location?.latitude?.toFixed(4), location?.longitude?.toFixed(4), locationSource],
-    queryFn: () => api.mapState({ ...(currentCity?.id ? { cityId: currentCity.id } : {}), lat: location!.latitude, lng: location!.longitude, radius: 1400 }),
-    enabled: Boolean(currentCity && location && hasGpsPermission),
+    queryKey: ["map-state", currentCity?.id, activeLocation?.latitude?.toFixed(4), activeLocation?.longitude?.toFixed(4), locationSource],
+    queryFn: () => api.mapState({ ...(currentCity?.id ? { cityId: currentCity.id } : {}), lat: activeLocation!.latitude, lng: activeLocation!.longitude, radius: 1400 }),
+    enabled: Boolean(currentCity && activeLocation && hasGpsPermission),
     refetchInterval: 30_000,
   });
   const teams = useQuery({ queryKey: ["teams"], queryFn: api.teams });
@@ -83,39 +91,51 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
   const currentTeam = teams.data?.find((team) => team.teamId === user?.teamId);
   const pendingInviteCount = receivedInvites.data?.filter((invite) => invite.status === "PENDING").length ?? 0;
   const activeCity = currentCity ?? null;
-  const mapVisible = hasGpsPermission && Boolean(location) && Boolean(currentCity);
-  const startRunEnabled = canStartRun({ hasGpsPermission, hasLocation: Boolean(location), hasCity: Boolean(currentCity), hasTeam: Boolean(user?.teamId), starting });
+  const mapVisible = hasGpsPermission && Boolean(activeLocation) && Boolean(currentCity);
+  const startRunEnabled = canStartRun({ hasGpsPermission, hasLocation: Boolean(activeLocation), hasCity: Boolean(currentCity), hasTeam: Boolean(user?.teamId), starting });
+  const tapToMoveEnabled = canUseTapToMove(simulatorAvailable, simulatorEnabled);
+  const playerMarkerCoordinate = selectMarkerCoordinate({
+    simulatorEnabled: locationSource === "SIMULATED",
+    simulatedLocation,
+    realLocation,
+  });
+  const playerMarkerKey = playerMarkerCoordinate ? `${locationSource}-${playerMarkerCoordinate.latitude.toFixed(6)}-${playerMarkerCoordinate.longitude.toFixed(6)}` : "player-unavailable";
+
   const nearbyTerritory = useMemo(() => {
     if (mapState.data?.eligibleTargets[0]) return { territory: { name: mapState.data.eligibleTargets[0].name, id: mapState.data.eligibleTargets[0].id }, distance: mapState.data.eligibleTargets[0].distanceMeters };
-    if (!location || !territories.data) return null;
+    if (!activeLocation || !territories.data) return null;
     return territories.data
-      .map((territory) => ({ territory, distance: distanceMeters(location, polygonCenter(territory.geoJsonPolygon.coordinates[0] ?? [])) }))
+      .map((territory) => ({ territory, distance: distanceMeters(activeLocation, polygonCenter(territory.geoJsonPolygon.coordinates[0] ?? [])) }))
       .filter((item) => item.distance <= CONQUEST_RADIUS_METERS && item.territory.controlledByTeamId !== user?.teamId)
       .sort((a, b) => a.distance - b.distance)[0] ?? null;
-  }, [location, territories.data, user?.teamId]);
+  }, [activeLocation, territories.data, user?.teamId, mapState.data?.eligibleTargets]);
+
   const nearestCell = useMemo(() => {
-    if (!location || !mapState.data?.cells.length) return null;
+    if (!activeLocation || !mapState.data?.cells.length) return null;
     return [...mapState.data.cells]
-      .map((cell) => ({ cell, distance: distanceMeters(location, { latitude: cell.centerLat, longitude: cell.centerLng }) }))
+      .map((cell) => ({ cell, distance: distanceMeters(activeLocation, { latitude: cell.centerLat, longitude: cell.centerLng }) }))
       .sort((a, b) => a.distance - b.distance)[0] ?? null;
-  }, [location, mapState.data?.cells]);
+  }, [activeLocation, mapState.data?.cells]);
+
   const nearestTrail = useMemo(() => {
     const sourceTrails = mapState.data?.trails ?? trails.data ?? [];
-    if (!location || !sourceTrails.length) return null;
+    if (!activeLocation || !sourceTrails.length) return null;
     return sourceTrails
       .map((trail) => ({
         trail,
-        distance: Math.min(...trail.geoJsonPath.coordinates.map(([longitude, latitude]) => distanceMeters(location, { latitude, longitude }))),
+        distance: Math.min(...trail.geoJsonPath.coordinates.map(([longitude, latitude]) => distanceMeters(activeLocation, { latitude, longitude }))),
       }))
       .sort((a, b) => a.distance - b.distance)[0] ?? null;
-  }, [location, mapState.data?.trails, trails.data]);
+  }, [activeLocation, mapState.data?.trails, trails.data]);
+
   const nearestZone = useMemo(() => {
     const sourceZones = mapState.data?.zones ?? territories.data ?? [];
-    if (!location || !sourceZones.length) return null;
+    if (!activeLocation || !sourceZones.length) return null;
     return sourceZones
-      .map((zone) => ({ zone, distance: distanceMeters(location, polygonCenter(zone.geoJsonPolygon.coordinates[0] ?? [])) }))
+      .map((zone) => ({ zone, distance: distanceMeters(activeLocation, polygonCenter(zone.geoJsonPolygon.coordinates[0] ?? [])) }))
       .sort((a, b) => a.distance - b.distance)[0] ?? null;
-  }, [location, mapState.data?.zones, territories.data]);
+  }, [activeLocation, mapState.data?.zones, territories.data]);
+
   const nearestEligible = mapState.data?.eligibleTargets[0] ?? null;
   const currentStatus = nearestEligible?.state ?? nearestCell?.cell.status ?? nearestZone?.zone.status ?? null;
   const claimable = currentStatus === "NEUTRAL" || currentStatus === "VULNERABLE";
@@ -126,15 +146,15 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponderCapture: () => true,
         onMoveShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponderCapture: () => true,
+        onShouldBlockNativeResponder: () => true,
         onPanResponderGrant: () => {
           if (!simulatorEnabled) setSimulatorEnabled(true);
         },
         onPanResponderMove: (_, gestureState) => {
-          setJoystickVector({
-            x: Math.max(-1, Math.min(1, gestureState.dx / 44)),
-            y: Math.max(-1, Math.min(1, -gestureState.dy / 44)),
-          });
+          setJoystickVector(vectorFromJoystickGesture(gestureState.dx, gestureState.dy));
         },
         onPanResponderRelease: () => setJoystickVector({ x: 0, y: 0 }),
         onPanResponderTerminate: () => setJoystickVector({ x: 0, y: 0 }),
@@ -149,26 +169,64 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
   );
 
   useEffect(() => {
-    if (!location || !mapVisible || centeredOnceRef.current) return;
-    mapRef.current?.animateToRegion(
-      {
-        latitude: location.latitude,
-        longitude: location.longitude,
-        latitudeDelta: 0.025,
-        longitudeDelta: 0.025,
-      },
-      350,
-    );
-    centeredOnceRef.current = true;
-  }, [location, mapVisible]);
+    if (!activeLocation || !mapVisible) return;
+    if (!shouldRecenterLockedMap(previousCenteredLocationRef.current, activeLocation, locationSource === "SIMULATED" ? 1 : 2)) return;
+
+    const nextRegion = buildLockedMapRegion(activeLocation, lockedRegion?.latitudeDelta);
+    setLockedRegion(nextRegion);
+    mapRef.current?.animateToRegion(nextRegion, 350);
+    previousCenteredLocationRef.current = activeLocation;
+  }, [activeLocation, locationSource, lockedRegion?.latitudeDelta, mapVisible]);
 
   useEffect(() => {
     if (!hasGpsPermission) {
-      centeredOnceRef.current = false;
+      previousCenteredLocationRef.current = null;
+      setLockedRegion(null);
       return;
     }
-    centeredOnceRef.current = false;
   }, [hasGpsPermission]);
+
+  useEffect(() => {
+    if (!simulatorToast) return;
+    const timeout = setTimeout(() => setSimulatorToast(null), 1400);
+    return () => clearTimeout(timeout);
+  }, [simulatorToast]);
+
+  const handleRegionChangeComplete = useCallback(
+    (region: Region) => {
+      if (!activeLocation) return;
+      const clampedRegion = clampLockedMapRegion(activeLocation, region);
+      setLockedRegion(clampedRegion);
+      if (region.latitudeDelta > clampedRegion.latitudeDelta || region.longitudeDelta > clampedRegion.longitudeDelta) {
+        mapRef.current?.animateToRegion(clampedRegion, 180);
+      }
+    },
+    [activeLocation],
+  );
+
+  const centerOnCurrentPosition = useCallback(() => {
+    if (!activeLocation) return;
+    const nextRegion = buildLockedMapRegion(activeLocation, lockedRegion?.latitudeDelta);
+    setLockedRegion(nextRegion);
+    mapRef.current?.animateToRegion(nextRegion, 250);
+    previousCenteredLocationRef.current = activeLocation;
+  }, [activeLocation, lockedRegion?.latitudeDelta]);
+
+  const showSimulatorMovedToast = useCallback(() => {
+    setSimulatorToast(t("map.devGpsMovedToast"));
+  }, [t]);
+
+  const jumpAndRefresh = useCallback(
+    (target: "london" | "santiago") => {
+      if (target === "london") jumpToLondon();
+      else jumpToSantiago();
+      showSimulatorMovedToast();
+      setTimeout(() => {
+        void mapState.refetch();
+      }, 0);
+    },
+    [jumpToLondon, jumpToSantiago, mapState, showSimulatorMovedToast],
+  );
 
   async function startRun() {
     if (starting) return;
@@ -181,7 +239,7 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
         Alert.alert(t("alerts.locationRequired"), t("map.locationRequiredBody"));
       } else if (!user?.teamId) {
         Alert.alert(t("alerts.startRunFailed"), t("map.teamRequiredBody"));
-      } else if (!location) {
+      } else if (!activeLocation) {
         Alert.alert(t("alerts.locationRequired"), t("map.locationLoadingBody"));
       } else {
         Alert.alert(t("alerts.locationRequired"), t("map.locationRequiredBody"));
@@ -209,22 +267,9 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
     }
   }
 
-  function centerOnCurrentPosition() {
-    if (!location) return;
-    mapRef.current?.animateToRegion(
-      {
-        latitude: location.latitude,
-        longitude: location.longitude,
-        latitudeDelta: 0.015,
-        longitudeDelta: 0.015,
-      },
-      250,
-    );
-  }
-
   async function copyCurrentCoordinates() {
-    if (!location) return;
-    const text = `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}`;
+    if (!activeLocation) return;
+    const text = `${activeLocation.latitude.toFixed(6)}, ${activeLocation.longitude.toFixed(6)}`;
     const clipboard = (globalThis as { navigator?: { clipboard?: { writeText?: (value: string) => Promise<void> } } }).navigator?.clipboard;
     try {
       if (!clipboard?.writeText) throw new Error("clipboard_unavailable");
@@ -242,6 +287,17 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
     setCustomSpeedMetersPerSecond(parsed);
   }
 
+  function handleMapPress(event: MapPressEvent) {
+    if (!tapToMoveEnabled) return;
+    moveToPoint(event.nativeEvent.coordinate);
+    showSimulatorMovedToast();
+  }
+
+  const currentLocationLabel = activeLocation ? `${activeLocation.latitude.toFixed(6)}, ${activeLocation.longitude.toFixed(6)}` : "--";
+  const realLocationLabel = realLocation ? `${realLocation.latitude.toFixed(6)}, ${realLocation.longitude.toFixed(6)}` : "--";
+  const simulatedLocationLabel = simulatedLocation ? `${simulatedLocation.latitude.toFixed(6)}, ${simulatedLocation.longitude.toFixed(6)}` : "--";
+  const joystickActive = isMovementVectorActive(joystickVector);
+
   return (
     <View style={styles.screen}>
       {mapVisible && activeCity ? (
@@ -250,15 +306,19 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
           style={StyleSheet.absoluteFillObject}
           customMapStyle={darkMapStyle}
           showsUserLocation={locationSource === "REAL"}
+          {...lockedMapInteractionProps}
+          region={lockedRegion ?? buildLockedMapRegion(activeLocation!)}
+          onRegionChangeComplete={handleRegionChangeComplete}
           initialRegion={{
-            latitude: location!.latitude,
-            longitude: location!.longitude,
-            latitudeDelta: 0.025,
-            longitudeDelta: 0.025,
+            latitude: activeLocation!.latitude,
+            longitude: activeLocation!.longitude,
+            latitudeDelta: buildLockedMapRegion(activeLocation!).latitudeDelta,
+            longitudeDelta: buildLockedMapRegion(activeLocation!).longitudeDelta,
           }}
+          onPress={handleMapPress}
         >
-          <Marker coordinate={location!} title={t("map.you")} pinColor={colors.cyan} />
-          <Circle center={location!} radius={CONQUEST_RADIUS_METERS} strokeColor="rgba(56,232,255,0.95)" fillColor="rgba(56,232,255,0.14)" strokeWidth={2} />
+          <Marker key={playerMarkerKey} coordinate={playerMarkerCoordinate!} title={t("map.you")} pinColor={colors.cyan} />
+          <Circle center={activeLocation!} radius={CONQUEST_RADIUS_METERS} strokeColor="rgba(56,232,255,0.95)" fillColor="rgba(56,232,255,0.14)" strokeWidth={2} />
           <Marker coordinate={{ latitude: activeCity.latitude, longitude: activeCity.longitude }} title={activeCity.name} pinColor={colors.lime} />
           {mapState.data?.cells.map((cell) => (
             <Polygon
@@ -314,6 +374,7 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
           </View>
         </View>
       )}
+
       <View style={styles.topBar}>
         <Pressable style={[styles.teamButton, { borderColor: currentTeam?.color ?? colors.cyan }]} onPress={() => navigation.navigate("Team")}>
           <Trophy color={currentTeam?.color ?? colors.lime} size={24} />
@@ -323,7 +384,7 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
             </View>
           ) : null}
         </Pressable>
-        <View style={{ flex: 1 }} />
+        <View style={styles.topSpacer} />
         <View style={styles.iconRow}>
           <Pressable style={styles.iconButton} onPress={() => navigation.navigate("UserStats")}>
             <UserRound color={colors.cyan} size={22} />
@@ -333,6 +394,7 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
           </Pressable>
         </View>
       </View>
+
       <View style={styles.bottomPanel}>
         <Text style={styles.panelTitle}>{mapVisible && nearbyTerritory ? t("map.territoryInRange", { name: nearbyTerritory.territory.name }) : t("map.territoryScanner")}</Text>
         <Text style={styles.panelCopy}>{mapVisible ? nearbyTerritory ? t("map.scannerNearby") : t("map.scannerDefault") : locationError ? t("map.locationReadFailed") : t("map.gpsRequiredCopy")}</Text>
@@ -343,9 +405,7 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
             <ConquestPill label={t("map.pillTrail")} value={`${Math.round(mapState.data.rules.trailCompletionThreshold * 100)}%`} />
           </View>
         ) : null}
-        {mapVisible && mapState.data?.eligibleTargets.length ? (
-          <Text style={styles.panelHint}>{t("map.safetyHint")}</Text>
-        ) : null}
+        {mapVisible && mapState.data?.eligibleTargets.length ? <Text style={styles.panelHint}>{t("map.safetyHint")}</Text> : null}
         {mapVisible && mapState.isError ? <Text style={styles.panelHint}>{t("map.mapStateError")}</Text> : null}
         {mapVisible && !mapState.isLoading && mapState.data && mapState.data.eligibleTargets.length === 0 ? <Text style={styles.panelHint}>{t("map.noNearbyTargets")}</Text> : null}
         {!mapVisible && !permissionDenied ? <Text style={styles.panelHint}>{t("map.locationLoadingBody")}</Text> : null}
@@ -359,101 +419,65 @@ export function MainMapScreen({ navigation }: NativeStackScreenProps<RootStackPa
         </Pressable>
         {!startRunEnabled && !starting ? <Text style={styles.panelHint}>{!user?.teamId ? t("map.teamRequiredBody") : t("map.startRunDisabled")}</Text> : null}
       </View>
+
       {simulatorAvailable ? (
-        <View style={styles.devPanel}>
-          <Text style={styles.devTitle}>{t("map.devGpsTitle")}</Text>
-          <Text style={styles.devMeta}>
-            {t("map.devGpsSource")}: {locationSource} {activeRun?.id ? `| ${t("map.devGpsRunId")}: ${activeRun.id.slice(0, 8)}` : ""}
-          </Text>
-          <Text style={styles.devMeta}>
-            {location ? `${location.latitude.toFixed(6)}, ${location.longitude.toFixed(6)}` : "--"}
-          </Text>
-          <Text style={styles.devMeta}>
-            {t("map.devGpsSpeed")}: {speedMetersPerSecond.toFixed(1)} m/s
-          </Text>
-          <View style={styles.speedRow}>
-            {(["walk", "jog", "run"] as const).map((preset) => (
-              <Pressable key={preset} style={[styles.devChip, speedPreset === preset && styles.devChipActive]} onPress={() => setSpeedPreset(preset)}>
-                <Text style={[styles.devChipLabel, speedPreset === preset && styles.devChipLabelActive]}>{t(speedPresetLabels[preset])}</Text>
-              </Pressable>
-            ))}
-          </View>
-          <View style={styles.customSpeedRow}>
-            <TextInput
-              value={customSpeedInput}
-              onChangeText={setCustomSpeedInput}
-              onEndEditing={applyCustomSpeed}
-              keyboardType="decimal-pad"
-              placeholder="3.0"
-              placeholderTextColor={colors.muted}
-              style={styles.customSpeedInput}
-            />
-            <Pressable style={styles.devButton} onPress={applyCustomSpeed}>
-              <Text style={styles.devButtonLabel}>{t("map.devGpsCustom")}</Text>
-            </Pressable>
-          </View>
-          <View style={styles.trackpad} {...joystickResponder.panHandlers}>
-            <View style={styles.trackpadKnob}>
-              <Crosshair color={colors.ink} size={18} />
-            </View>
-          </View>
-          <View style={styles.devButtonGrid}>
-            <Pressable style={styles.devButton} onPress={() => setSimulatorEnabled(!simulatorEnabled)}>
-              <Text style={styles.devButtonLabel}>{simulatorEnabled ? t("map.devGpsDisable") : t("map.devGpsEnable")}</Text>
-            </Pressable>
-            <Pressable style={styles.devButton} onPress={resetToRealGps}>
-              <Text style={styles.devButtonLabel}>{t("map.devGpsReset")}</Text>
-            </Pressable>
-            <Pressable style={styles.devButton} onPress={centerOnCurrentPosition}>
-              <Text style={styles.devButtonLabel}>{t("map.devGpsCenter")}</Text>
-            </Pressable>
-            <Pressable style={styles.devButton} onPress={() => void copyCurrentCoordinates()}>
-              <Text style={styles.devButtonLabel}>{t("map.devGpsCopy")}</Text>
-            </Pressable>
-            <Pressable style={styles.devButton} onPress={jumpToLondon}>
-              <Text style={styles.devButtonLabel}>{t("map.devGpsJumpLondon")}</Text>
-            </Pressable>
-            <Pressable style={styles.devButton} onPress={jumpToSantiago}>
-              <Text style={styles.devButtonLabel}>{t("map.devGpsJumpSantiago")}</Text>
-            </Pressable>
-          </View>
-        </View>
+        <DevGpsOverlay
+          expanded={devToolsExpanded}
+          activeTab={devOverlayTab}
+          setExpanded={setDevToolsExpanded}
+          setActiveTab={setDevOverlayTab}
+          simulatorEnabled={simulatorEnabled}
+          locationSource={locationSource}
+          activeRunId={activeRun?.id ? activeRun.id.slice(0, 8) : null}
+          currentLocationLabel={currentLocationLabel}
+          realLocationLabel={realLocationLabel}
+          simulatedLocationLabel={simulatedLocationLabel}
+          speedPreset={speedPreset}
+          speedMetersPerSecond={speedMetersPerSecond}
+          customSpeedInput={customSpeedInput}
+          setCustomSpeedInput={setCustomSpeedInput}
+          onApplyCustomSpeed={applyCustomSpeed}
+          onSelectPreset={setSpeedPreset}
+          onToggleSimulator={() => setSimulatorEnabled(!simulatorEnabled)}
+          onResetToRealGps={resetToRealGps}
+          onCenterMap={centerOnCurrentPosition}
+          onCopyCoordinates={() => void copyCurrentCoordinates()}
+          onJumpLondon={() => jumpAndRefresh("london")}
+          onJumpSantiago={() => jumpAndRefresh("santiago")}
+          onRefreshMap={() => void mapState.refetch()}
+          onLogTerritories={() => console.log("Visible territory ids", (mapState.data?.zones ?? territories.data ?? []).map((item) => item.id))}
+          onClearRunCache={() => {
+            resetTrace();
+            setSummary(null);
+            setLastFinishError(null);
+            queryClient.removeQueries({ queryKey: ["runs"] });
+          }}
+          onClearMapCache={() => queryClient.removeQueries({ queryKey: ["map-state"] })}
+          poorAccuracyEnabled={poorAccuracyEnabled}
+          onTogglePoorAccuracy={() => setPoorAccuracyEnabled(!poorAccuracyEnabled)}
+          simulateDeniedEnabled={simulateDeniedEnabled}
+          onToggleSimulateDenied={() => setSimulateDeniedEnabled(!simulateDeniedEnabled)}
+          joystickHandlers={joystickResponder.panHandlers}
+          setJoystickVector={setJoystickVector}
+          joystickActive={joystickActive}
+          nearestCellLabel={nearestCell ? `${nearestCell.cell.id.slice(0, 8)} (${Math.round(nearestCell.distance)}m)` : "--"}
+          nearestTrailLabel={nearestTrail ? `${nearestTrail.trail.name} (${Math.round(nearestTrail.distance)}m)` : "--"}
+          nearestZoneLabel={nearestZone ? `${nearestZone.zone.name} (${Math.round(nearestZone.distance)}m)` : "--"}
+          targetDistanceLabel={nearestEligible ? `${Math.round(nearestEligible.distanceMeters)}m` : "--"}
+          actionEligibilityLabel={`${t("map.debugClaimShort")}:${claimable ? "Y" : "N"}  ${t("map.debugReinforceShort")}:${reinforceable ? "Y" : "N"}  ${t("map.debugStealShort")}:${stealable ? "Y" : "N"}`}
+          conquestRadiusLabel={`${mapState.data?.rules.hexClaimRadiusMeters ?? CONQUEST_RADIUS_METERS}m`}
+          zoneProgressLabel={String(nearestZone?.zone.controlStrength ?? 0)}
+          mapFetchLabel={`${mapState.fetchStatus}/${mapState.status}`}
+          lastConquestLabel={latestSummary ? `${latestSummary.conquestSummary.pointsAwarded} pts, suspicious=${latestSummary.conquestSummary.suspicious}` : "--"}
+          gpsValidationLabel={lastFinishError ?? (latestSummary?.conquestSummary.suspicious ? "SUSPICIOUS" : "--")}
+          teamLabel={`${user?.teamId ?? "--"} / ${currentTeam?.color ?? "--"}`}
+          cityLabel={activeCity ? `${activeCity.name} (${activeCity.id.slice(0, 8)})` : "--"}
+        />
       ) : null}
-      {simulatorAvailable ? (
-        <View style={styles.debugPanel}>
-          <Text style={styles.debugTitle}>{t("map.debugTitle")}</Text>
-          <Text style={styles.debugLine}>{t("map.debugNearestCell")}: {nearestCell ? `${nearestCell.cell.id.slice(0, 8)} (${Math.round(nearestCell.distance)}m)` : "--"}</Text>
-          <Text style={styles.debugLine}>{t("map.debugNearestTrail")}: {nearestTrail ? `${nearestTrail.trail.name} (${Math.round(nearestTrail.distance)}m)` : "--"}</Text>
-          <Text style={styles.debugLine}>{t("map.debugNearestZone")}: {nearestZone ? `${nearestZone.zone.name} (${Math.round(nearestZone.distance)}m)` : "--"}</Text>
-          <Text style={styles.debugLine}>{t("map.debugDistance")}: {nearestEligible ? `${Math.round(nearestEligible.distanceMeters)}m` : "--"}</Text>
-          <Text style={styles.debugLine}>{t("map.debugActions")}: C={claimable ? "Y" : "N"} R={reinforceable ? "Y" : "N"} S={stealable ? "Y" : "N"}</Text>
-          <Text style={styles.debugLine}>{t("map.debugRadius")}: {mapState.data?.rules.hexClaimRadiusMeters ?? CONQUEST_RADIUS_METERS}m</Text>
-          <Text style={styles.debugLine}>{t("map.debugProgress")}: {nearestZone?.zone.controlStrength ?? 0}</Text>
-          <Text style={styles.debugLine}>{t("map.debugFetch")}: {mapState.fetchStatus}/{mapState.status}</Text>
-          <Text style={styles.debugLine}>{t("map.debugSummary")}: {latestSummary ? `${latestSummary.conquestSummary.pointsAwarded} pts, suspicious=${latestSummary.conquestSummary.suspicious}` : "--"}</Text>
-          <Text style={styles.debugLine}>{t("map.debugValidation")}: {lastFinishError ?? (latestSummary?.conquestSummary.suspicious ? "SUSPICIOUS" : "--")}</Text>
-          <Text style={styles.debugLine}>{t("map.debugTeam")}: {user?.teamId ?? "--"} / {currentTeam?.color ?? "--"}</Text>
-          <Text style={styles.debugLine}>{t("map.debugCity")}: {activeCity?.id ?? "--"}</Text>
-          <View style={styles.debugActions}>
-            <Pressable style={styles.debugActionButton} onPress={() => void mapState.refetch()}>
-              <Text style={styles.debugActionLabel}>{t("map.debugRefresh")}</Text>
-            </Pressable>
-            <Pressable style={styles.debugActionButton} onPress={() => console.log("Visible territory ids", (mapState.data?.zones ?? territories.data ?? []).map((item) => item.id))}>
-              <Text style={styles.debugActionLabel}>{t("map.debugLogTerritories")}</Text>
-            </Pressable>
-            <Pressable style={styles.debugActionButton} onPress={() => { resetTrace(); setSummary(null); setLastFinishError(null); queryClient.removeQueries({ queryKey: ["runs"] }); }}>
-              <Text style={styles.debugActionLabel}>{t("map.debugClearRunCache")}</Text>
-            </Pressable>
-            <Pressable style={styles.debugActionButton} onPress={() => queryClient.removeQueries({ queryKey: ["map-state"] })}>
-              <Text style={styles.debugActionLabel}>{t("map.debugClearMapCache")}</Text>
-            </Pressable>
-            <Pressable style={[styles.debugActionButton, poorAccuracyEnabled && styles.debugActionButtonActive]} onPress={() => setPoorAccuracyEnabled(!poorAccuracyEnabled)}>
-              <Text style={styles.debugActionLabel}>{t("map.debugPoorAccuracy")}</Text>
-            </Pressable>
-            <Pressable style={[styles.debugActionButton, simulateDeniedEnabled && styles.debugActionButtonActive]} onPress={() => setSimulateDeniedEnabled(!simulateDeniedEnabled)}>
-              <Text style={styles.debugActionLabel}>{t("map.debugGpsDenied")}</Text>
-            </Pressable>
-          </View>
+
+      {simulatorToast ? (
+        <View style={styles.toast}>
+          <Text style={styles.toastLabel}>{simulatorToast}</Text>
         </View>
       ) : null}
     </View>
@@ -481,6 +505,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
+  topSpacer: { flex: 1 },
   iconRow: { flexDirection: "row", gap: 8 },
   teamButton: {
     width: 52,
@@ -529,56 +554,12 @@ const styles = StyleSheet.create({
   panelCopy: { color: colors.muted, marginTop: 6, lineHeight: 20 },
   panelHint: { color: colors.muted, marginTop: 8, fontSize: 12, lineHeight: 17 },
   conquestStrip: { flexDirection: "row", gap: 8, marginTop: 12 },
-  conquestPill: { flex: 1, borderRadius: 10, borderWidth: 1, borderColor: colors.border, backgroundColor: "rgba(8,10,15,0.55)", padding: 10 },
+  conquestPill: { flex: 1, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: "rgba(8,10,15,0.55)", padding: 10 },
   pillValue: { color: colors.text, fontWeight: "900", fontSize: 18 },
   pillLabel: { color: colors.muted, fontSize: 11, textTransform: "uppercase", letterSpacing: 1 },
   startButton: { marginTop: 14, minHeight: 56, borderRadius: 8, backgroundColor: colors.lime, alignItems: "center", justifyContent: "center" },
   startButtonDisabled: { opacity: 0.42 },
   startLabel: { color: colors.ink, fontWeight: "900", fontSize: 17 },
-  devPanel: {
-    position: "absolute",
-    top: 120,
-    right: 16,
-    width: 220,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.panelSoft,
-    padding: 12,
-    gap: 8,
-  },
-  devTitle: { color: colors.cyan, fontWeight: "900", fontSize: 16 },
-  devMeta: { color: colors.text, fontSize: 12 },
-  speedRow: { flexDirection: "row", gap: 6 },
-  devChip: { flex: 1, borderRadius: 8, borderWidth: 1, borderColor: colors.border, paddingVertical: 8, alignItems: "center" },
-  devChipActive: { backgroundColor: colors.lime, borderColor: colors.lime },
-  devChipLabel: { color: colors.text, fontSize: 11, fontWeight: "700" },
-  devChipLabelActive: { color: colors.ink },
-  customSpeedRow: { flexDirection: "row", gap: 6, alignItems: "center" },
-  customSpeedInput: { flex: 1, minHeight: 38, borderWidth: 1, borderColor: colors.border, borderRadius: 8, color: colors.text, paddingHorizontal: 10 },
-  trackpad: { height: 108, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glass, alignItems: "center", justifyContent: "center" },
-  trackpadKnob: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.lime, alignItems: "center", justifyContent: "center" },
-  devButtonGrid: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  devButton: { minHeight: 34, paddingHorizontal: 10, borderRadius: 8, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" },
-  devButtonLabel: { color: colors.text, fontSize: 11, fontWeight: "800" },
-  debugPanel: {
-    position: "absolute",
-    left: 16,
-    top: 120,
-    width: 220,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "rgba(5, 7, 18, 0.94)",
-    padding: 12,
-    gap: 4,
-  },
-  debugTitle: { color: colors.lime, fontWeight: "900", fontSize: 16 },
-  debugLine: { color: colors.text, fontSize: 11, lineHeight: 16 },
-  debugActions: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 },
-  debugActionButton: { paddingHorizontal: 8, minHeight: 30, borderRadius: 8, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.panel },
-  debugActionButtonActive: { backgroundColor: colors.rose },
-  debugActionLabel: { color: colors.text, fontSize: 10, fontWeight: "800" },
   gpsGate: {
     flex: 1,
     alignItems: "center",
@@ -613,6 +594,18 @@ const styles = StyleSheet.create({
     marginTop: 6,
   },
   settingsLabel: { color: colors.text, fontWeight: "800" },
+  toast: {
+    position: "absolute",
+    alignSelf: "center",
+    bottom: 250,
+    borderRadius: 8,
+    backgroundColor: "rgba(5, 7, 18, 0.95)",
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  toastLabel: { color: colors.text, fontSize: 12, fontWeight: "800" },
 });
 
 function polygonCenter(coordinates: [number, number][]) {

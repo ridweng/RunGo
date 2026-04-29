@@ -6,7 +6,7 @@ COPY apps ./apps
 COPY packages ./packages
 COPY tsconfig.base.json turbo.json ./
 RUN npm ci
-RUN npm run build -w @rungo/api
+RUN npm run build -w @rungo/shared && npm run build -w @rungo/api
 
 FROM node:20-alpine AS runtime
 WORKDIR /app

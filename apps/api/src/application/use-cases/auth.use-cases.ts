@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { Logger } from "@nestjs/common";
 import type { AuthResponseDto, AuthUser, RegistrationResponseDto, UUID } from "@rungo/types";
 import { normalizeEmail } from "../../domain/value-objects/email";
 import { normalizeUsername } from "../../domain/value-objects/username";
@@ -110,6 +111,8 @@ export class RegisterUserUseCase {
 }
 
 export class LoginUserUseCase {
+  private readonly logger = new Logger(LoginUserUseCase.name);
+
   constructor(
     private readonly users: UserRepositoryPort,
     private readonly hasher: PasswordHasherPort,
@@ -119,13 +122,30 @@ export class LoginUserUseCase {
   ) {}
 
   async execute(input: LoginInput): Promise<AuthResponseDto> {
-    const user = await this.users.findByEmail(normalizeEmail(input.email));
-    if (!user || !user.isActive) throw new UnauthorizedError();
-    if (!user.emailVerified) throw new UnauthorizedError("Email verification required");
+    const email = normalizeEmail(input.email);
+    this.logger.log(JSON.stringify({ event: "auth_login_attempt", email, passwordLength: input.password.length }));
+
+    const user = await this.users.findByEmail(email);
+    if (!user) {
+      this.logger.warn(JSON.stringify({ event: "auth_login_rejected", reason: "USER_NOT_FOUND", email }));
+      throw new UnauthorizedError();
+    }
+    if (!user.isActive) {
+      this.logger.warn(JSON.stringify({ event: "auth_login_rejected", reason: "USER_INACTIVE", email, userId: user.id }));
+      throw new UnauthorizedError();
+    }
+    if (!user.emailVerified) {
+      this.logger.warn(JSON.stringify({ event: "auth_login_rejected", reason: "EMAIL_UNVERIFIED", email, userId: user.id }));
+      throw new UnauthorizedError("Email verification required");
+    }
 
     const valid = await this.hasher.verify(user.passwordHash, input.password);
-    if (!valid) throw new UnauthorizedError();
+    if (!valid) {
+      this.logger.warn(JSON.stringify({ event: "auth_login_rejected", reason: "PASSWORD_MISMATCH", email, userId: user.id }));
+      throw new UnauthorizedError();
+    }
 
+    this.logger.log(JSON.stringify({ event: "auth_login_verified", email, userId: user.id, role: user.role }));
     await this.users.updateLastLogin(user.id);
     await this.metrics.record({
       type: user.role === "ADMIN" ? "ADMIN_LOGIN" : "LOGIN",

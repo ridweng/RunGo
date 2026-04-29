@@ -4,10 +4,10 @@
   "private": true,
   "main": "index.js",
   "scripts": {
-    "start": "expo start",
-    "android": "expo run:android",
-    "ios": "expo run:ios",
-    "web": "expo start --web",
+    "start": "npm run dev:mobile --prefix ../..",
+    "android": "npm run android --prefix ../..",
+    "ios": "npm run ios --prefix ../..",
+    "web": "npm run dev:mobile --prefix ../.. -- --web",
     "lint": "eslint \"App.tsx\" \"src/**/*.{ts,tsx}\"",
     "test": "node --import tsx --test src/**/*.spec.ts && npm run typecheck",
     "typecheck": "tsc -p tsconfig.json --noEmit"

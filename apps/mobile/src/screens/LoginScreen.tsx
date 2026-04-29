@@ -18,6 +18,7 @@ export function LoginScreen({ navigation, route }: NativeStackScreenProps<RootSt
   const { t } = useTranslation();
   const login = useAuthStore((state) => state.login);
   const loading = useAuthStore((state) => state.loading);
+  const bootstrapError = useAuthStore((state) => state.bootstrapError);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -44,8 +45,10 @@ export function LoginScreen({ navigation, route }: NativeStackScreenProps<RootSt
       if (message.toLowerCase().includes("verification")) {
         setNeedsVerification(true);
         navigation.navigate("Register", { verificationEmail: email, password });
-      } else {
+      } else if (message === "Authentication failed" || message === "Unauthorized") {
         setInlineError(t("alerts.loginFailed"));
+      } else {
+        setInlineError(message);
       }
     }
   }
@@ -84,6 +87,7 @@ export function LoginScreen({ navigation, route }: NativeStackScreenProps<RootSt
           onToggle={() => setShowPassword((current) => !current)}
           toggleLabel={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
         />
+        {bootstrapError ? <Text style={styles.inlineError}>{bootstrapError}</Text> : null}
         {inlineError ? <Text style={styles.inlineError}>{inlineError}</Text> : null}
         <PrimaryButton label={t("auth.login")} onPress={submit} loading={loading} />
         {needsVerification ? <PrimaryButton label={t("auth.resendVerificationEmail")} variant="cyan" onPress={resend} loading={resending} style={{ marginTop: 12 }} /> : null}

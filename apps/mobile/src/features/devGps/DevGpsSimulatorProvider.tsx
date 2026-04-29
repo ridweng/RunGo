@@ -7,15 +7,20 @@ import {
   advanceSimulatedCoordinates,
   buildGpsPoint,
   DEV_GPS_SPEEDS,
+  distanceBetweenPointsMeters,
+  isMovementVectorActive,
   isDevGpsSimulatorAvailable,
   LONDON_DEV_JUMP,
+  moveSimulatedPointTo,
   resolveLocationSource,
   SANTIAGO_DEV_JUMP,
   snapshotToPoint,
+  vectorTowardTarget,
   type LocationPoint,
   type MovementVector,
   type SimulatorSpeedPreset,
 } from "./simulatorMath";
+import { selectActiveLocation } from "./locationSource";
 
 const mobileEnv = mobileEnvSchema.parse({
   EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3001",
@@ -42,12 +47,26 @@ function useDevGpsSimulatorState() {
   const [customSpeedMetersPerSecond, setCustomSpeedMetersPerSecond] = useState(3);
   const [joystickVector, setJoystickVector] = useState<MovementVector>({ x: 0, y: 0 });
   const [simulatedLocation, setSimulatedLocation] = useState<SimulatedLocationSnapshot | null>(null);
+  const [targetLocation, setTargetLocation] = useState<LocationPoint | null>(null);
   const [poorAccuracyEnabled, setPoorAccuracyEnabled] = useState(false);
   const [simulateDeniedEnabled, setSimulateDeniedEnabled] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastTickRef = useRef<number>(Date.now());
   const simulatorAvailable = isDevGpsSimulatorAvailable(mobileEnv.EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR, Boolean(user?.canUseDevGpsSimulator));
   const speedMetersPerSecond = speedPreset === "custom" ? customSpeedMetersPerSecond : DEV_GPS_SPEEDS[speedPreset];
+
+  const applySimulatedPoint = useCallback(
+    (point: LocationPoint) => {
+      if (!simulatorAvailable) return null;
+      const timestamp = Date.now();
+      const nextPoint = moveSimulatedPointTo(simulatedLocation?.point ?? null, point, point.accuracyMeters ?? (poorAccuracyEnabled ? 65 : 6));
+      setSimulatedLocation({ point: nextPoint, timestamp });
+      setTargetLocation(null);
+      setSimulatorEnabled(true);
+      return buildGpsPoint(nextPoint, timestamp, "SIMULATED");
+    },
+    [poorAccuracyEnabled, simulatedLocation?.point, simulatorAvailable],
+  );
 
   const ensureSimulatedLocation = useCallback(() => {
     setSimulatedLocation((current) => {
@@ -81,7 +100,7 @@ function useDevGpsSimulatorState() {
       intervalRef.current = null;
       return;
     }
-    if (!simulatedLocation || (!joystickVector.x && !joystickVector.y)) {
+    if (!simulatedLocation || (!isMovementVectorActive(joystickVector) && !targetLocation)) {
       if (intervalRef.current) clearInterval(intervalRef.current);
       intervalRef.current = null;
       return;
@@ -94,6 +113,21 @@ function useDevGpsSimulatorState() {
       lastTickRef.current = now;
       setSimulatedLocation((current) => {
         if (!current) return current;
+        if (!isMovementVectorActive(joystickVector) && targetLocation) {
+          const distanceToTarget = distanceBetweenPointsMeters(current.point, targetLocation);
+          const travelDistance = speedMetersPerSecond * (elapsedMs / 1000);
+          if (distanceToTarget <= Math.max(1.5, travelDistance)) {
+            setTargetLocation(null);
+            return {
+              point: moveSimulatedPointTo(current.point, targetLocation, poorAccuracyEnabled ? 65 : 6),
+              timestamp: now,
+            };
+          }
+          return {
+            point: advanceSimulatedCoordinates(current.point, vectorTowardTarget(current.point, targetLocation), speedMetersPerSecond, elapsedMs, poorAccuracyEnabled ? 65 : 6),
+            timestamp: now,
+          };
+        }
         return {
           point: advanceSimulatedCoordinates(current.point, joystickVector, speedMetersPerSecond, elapsedMs, poorAccuracyEnabled ? 65 : 6),
           timestamp: now,
@@ -105,21 +139,25 @@ function useDevGpsSimulatorState() {
       if (intervalRef.current) clearInterval(intervalRef.current);
       intervalRef.current = null;
     };
-  }, [joystickVector, poorAccuracyEnabled, simulatedLocation, simulatorAvailable, simulatorEnabled, speedMetersPerSecond]);
+  }, [joystickVector, poorAccuracyEnabled, simulatedLocation, simulatorAvailable, simulatorEnabled, speedMetersPerSecond, targetLocation]);
 
   const resetToRealGps = useCallback(() => {
     setSimulatorEnabled(false);
     setJoystickVector({ x: 0, y: 0 });
+    setTargetLocation(null);
     setSimulatedLocation(realPoint ? { point: realPoint, timestamp: gps.location?.timestamp ?? Date.now() } : null);
   }, [gps.location?.timestamp, realPoint]);
 
   const jumpTo = useCallback((point: LocationPoint) => {
-    setSimulatedLocation({ point: { ...point, accuracyMeters: poorAccuracyEnabled ? 65 : 6 }, timestamp: Date.now() });
-    setSimulatorEnabled(true);
-  }, [poorAccuracyEnabled]);
+    applySimulatedPoint(point);
+  }, [applySimulatedPoint]);
 
   const currentLocationSource: LocationSource = resolveLocationSource(simulatorEnabled, simulatorAvailable);
-  const currentLocation = currentLocationSource === "SIMULATED" ? simulatedLocation?.point ?? null : realPoint;
+  const currentLocation = selectActiveLocation({
+    simulatorEnabled: currentLocationSource === "SIMULATED",
+    simulatedLocation: simulatedLocation?.point ?? null,
+    realLocation: realPoint,
+  });
   const currentTimestamp = currentLocationSource === "SIMULATED" ? simulatedLocation?.timestamp ?? null : gps.location?.timestamp ?? null;
   const currentGpsPoint: GpsPoint | null = currentLocation && currentTimestamp ? buildGpsPoint(currentLocation, currentTimestamp, currentLocationSource) : null;
 
@@ -131,7 +169,10 @@ function useDevGpsSimulatorState() {
       if (!simulatorAvailable) return;
       setSimulatorEnabled(enabled);
       if (enabled) ensureSimulatedLocation();
-      if (!enabled) setJoystickVector({ x: 0, y: 0 });
+      if (!enabled) {
+        setJoystickVector({ x: 0, y: 0 });
+        setTargetLocation(null);
+      }
     },
     speedPreset,
     setSpeedPreset,
@@ -139,7 +180,10 @@ function useDevGpsSimulatorState() {
     setCustomSpeedMetersPerSecond,
     speedMetersPerSecond,
     joystickVector,
-    setJoystickVector,
+    setJoystickVector: (vector: MovementVector) => {
+      if (isMovementVectorActive(vector)) setTargetLocation(null);
+      setJoystickVector(vector);
+    },
     poorAccuracyEnabled,
     setPoorAccuracyEnabled,
     simulateDeniedEnabled,
@@ -147,11 +191,23 @@ function useDevGpsSimulatorState() {
     resetToRealGps,
     jumpToLondon: () => jumpTo(LONDON_DEV_JUMP),
     jumpToSantiago: () => jumpTo(SANTIAGO_DEV_JUMP),
+    moveToPoint: (point: LocationPoint) => {
+      if (!simulatorAvailable) return null;
+      ensureSimulatedLocation();
+      setSimulatorEnabled(true);
+      setJoystickVector({ x: 0, y: 0 });
+      setTargetLocation(point);
+      return null;
+    },
+    targetLocation,
+    activeLocation: currentLocation,
+    activeGpsPoint: currentGpsPoint,
     locationSource: currentLocationSource,
     location: currentLocation,
     locationTimestamp: currentTimestamp,
     currentGpsPoint,
     realLocation: realPoint,
+    simulatedLocation: simulatedLocation?.point ?? null,
     hasGpsPermission: !simulateDeniedEnabled && gps.hasGpsPermission,
     permissionDenied: simulateDeniedEnabled || (gps.permission ? gps.permission.status !== "granted" : false),
     locationError: simulateDeniedEnabled ? new Error("simulated_gps_denied") : gps.locationError,

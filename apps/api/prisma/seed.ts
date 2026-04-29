@@ -3,10 +3,11 @@ import { gridCenterForKey, gridKeyForPoint, hexLikePolygon } from "@rungo/shared
 import argon2 from "argon2";
 
 const prisma = new PrismaClient();
-const pepper = process.env.PASSWORD_PEPPER ?? "local-dev-pepper-change-me";
+const pepper = process.env.PASSWORD_PEPPER ?? "local-dev-password-pepper";
 const seedMode = process.env.SEED_MODE ?? "append";
 const nodeEnv = process.env.NODE_ENV ?? "development";
-const devGpsSimulatorEmail = (process.env.DEV_GPS_SIMULATOR_EMAIL ?? "").trim().toLowerCase();
+const defaultDevGpsSimulatorEmail = nodeEnv === "production" ? "" : "alex.runner@example.com";
+const devGpsSimulatorEmail = (process.env.DEV_GPS_SIMULATOR_EMAIL ?? defaultDevGpsSimulatorEmail).trim().toLowerCase();
 
 const hashPassword = (password: string) => argon2.hash(`${password}${pepper}`);
 const canUseDevGpsSimulatorForEmail = (email: string) => devGpsSimulatorEmail.length > 0 && email.trim().toLowerCase() === devGpsSimulatorEmail;
@@ -20,6 +21,19 @@ const polygon = (coordinates: [number, number][]) => ({
   type: "Polygon",
   coordinates: [coordinates],
 });
+
+async function applyDevGpsSimulatorFixture() {
+  if (!devGpsSimulatorEmail) return;
+  await prisma.user.updateMany({ data: { canUseDevGpsSimulator: false } });
+  await prisma.user.updateMany({
+    where: { email: devGpsSimulatorEmail },
+    data: {
+      canUseDevGpsSimulator: true,
+      emailVerified: true,
+      emailVerifiedAt: new Date(),
+    },
+  });
+}
 
 async function main() {
   if (nodeEnv === "production" && process.env.ALLOW_PRODUCTION_SEED !== "true") {
@@ -48,6 +62,7 @@ async function main() {
   } else {
     const existingCities = await prisma.city.count();
     if (existingCities > 0) {
+      await applyDevGpsSimulatorFixture();
       console.info("Seed skipped: database already contains city records. Use SEED_MODE=reset in development to rebuild fixtures.");
       return;
     }
@@ -500,6 +515,8 @@ async function main() {
       { type: UsageEventType.HEALTH_SYNCED, userId: santiagoUser.id, country: santiago.country, city: santiago.name, metadata: { provider: "ANDROID_HEALTH_CONNECT" } },
     ],
   });
+
+  await applyDevGpsSimulatorFixture();
 
   console.info("Seeded RunGo with admin, users, teams, cities, trails, zones, territory cells, capture rules, events, runs, conquests, health connections, and usage events.");
 }

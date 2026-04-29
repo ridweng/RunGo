@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Alert, Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import * as Location from "expo-location";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { ArrowLeft } from "lucide-react-native";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { GlassCard } from "../components/GlassCard";
@@ -208,9 +209,21 @@ export function RegisterScreen({ navigation, route }: NativeStackScreenProps<Roo
     }
   }
 
+  function handleBack() {
+    if (navigation.canGoBack()) {
+      navigation.goBack();
+      return;
+    }
+
+    navigation.navigate("Login");
+  }
+
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t("common.back")} onPress={handleBack} style={styles.backButton}>
+          <ArrowLeft color={colors.text} size={18} />
+        </Pressable>
         <Text style={styles.title}>{t("auth.createRunnerIdentity")}</Text>
         <Text style={styles.subtitle}>{t("auth.registerSubtitle")}</Text>
         <GlassCard>
@@ -290,6 +303,17 @@ export function RegisterScreen({ navigation, route }: NativeStackScreenProps<Roo
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.ink },
   content: { flexGrow: 1, justifyContent: "center", padding: 20, gap: 20 },
+  backButton: {
+    alignSelf: "flex-start",
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.glass,
+    justifyContent: "center",
+    alignItems: "center",
+  },
   title: { color: colors.text, fontSize: 38, fontWeight: "900", lineHeight: 42 },
   subtitle: { color: colors.muted, lineHeight: 21, marginTop: -10 },
   error: { color: colors.rose, fontWeight: "700", marginBottom: 12 },
