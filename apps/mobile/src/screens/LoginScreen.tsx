@@ -43,7 +43,7 @@ export function LoginScreen({ navigation, route }: NativeStackScreenProps<RootSt
       const message = error instanceof Error ? error.message : "Try again.";
       if (message.toLowerCase().includes("verification")) {
         setNeedsVerification(true);
-        setInlineError(t("auth.verifyBeforeSignIn"));
+        navigation.navigate("Register", { verificationEmail: email, password });
       } else {
         setInlineError(t("alerts.loginFailed"));
       }

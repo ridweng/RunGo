@@ -15,6 +15,7 @@ export type UserEntity = {
   updatedAt: Date;
   lastLoginAt: Date | null;
   isActive: boolean;
+  canUseDevGpsSimulator: boolean;
   emailVerified: boolean;
   emailVerifiedAt: Date | null;
   emailVerificationTokenHash: string | null;
@@ -31,4 +32,5 @@ export const toAuthUser = (user: UserEntity) => ({
   city: user.city,
   languagePreference: user.languagePreference,
   teamId: user.teamId,
+  canUseDevGpsSimulator: user.canUseDevGpsSimulator,
 });

@@ -25,7 +25,14 @@ export class RunsController {
 
   @Post(":id/finish")
   finish(@Req() request: RequestWithUser, @Param("id") runId: string, @Body() body: FinishRunDto) {
-    return this.finishRun.execute({ userId: request.user.id, runId, gpsTrace: body.gpsTrace });
+    const input: Parameters<FinishRunUseCase["execute"]>[0] = {
+      userId: request.user.id,
+      runId,
+      gpsTrace: body.gpsTrace,
+      ...(body.locationSource !== undefined ? { locationSource: body.locationSource } : {}),
+      ...(body.isDevSimulated !== undefined ? { isDevSimulated: body.isDevSimulated } : {}),
+    };
+    return this.finishRun.execute(input);
   }
 
   @Post("import-health-workout")

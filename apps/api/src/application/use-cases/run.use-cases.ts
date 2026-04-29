@@ -48,13 +48,23 @@ export class FinishRunUseCase {
     private readonly conquests: ConquestRepositoryPort,
     private readonly metrics: MetricsRepositoryPort,
     private readonly territoryGameplay: TerritoryGameplayService,
+    private readonly enableDevGpsSimulator: boolean,
   ) {}
 
-  async execute(input: { userId: UUID; runId: UUID; gpsTrace: GpsPoint[] }) {
+  async execute(input: { userId: UUID; runId: UUID; gpsTrace: GpsPoint[]; locationSource?: RunDto["locationSource"]; isDevSimulated?: boolean }) {
     if (!input.gpsTrace?.length) throw new ForbiddenError("GPS trace is required");
     const user = await this.users.findById(input.userId);
     if (!user || !user.isActive) throw new ForbiddenError("User is inactive");
     if (!user.teamId) throw new ForbiddenError("Join a team before claiming territory");
+    const requestedSimulated = input.locationSource === "SIMULATED" || input.isDevSimulated === true;
+    if (requestedSimulated && (!this.enableDevGpsSimulator || !user.canUseDevGpsSimulator)) {
+      await this.territoryGameplay.recordSuspicious({
+        userId: user.id,
+        reasons: ["DEV_SIMULATOR_NOT_ALLOWED"],
+        metadata: { requestedSimulated, envEnabled: this.enableDevGpsSimulator, hasCapability: user.canUseDevGpsSimulator },
+      });
+      throw new ForbiddenError("Simulated GPS traces are not allowed for this account or environment.");
+    }
 
     const run = await this.runs.findById(input.runId);
     if (!run) throw new NotFoundError("Run not found");
@@ -91,6 +101,8 @@ export class FinishRunUseCase {
         durationSeconds,
         averagePace,
         gpsTrace: input.gpsTrace,
+        locationSource: requestedSimulated ? "SIMULATED" : "REAL",
+        isDevSimulated: requestedSimulated,
       });
     } catch (error) {
       if (error instanceof Error && error.message === "RUN_ALREADY_FINISHED") {

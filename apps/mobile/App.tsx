@@ -18,6 +18,7 @@ import { TeamScreen } from "./src/screens/TeamScreen";
 import { TerritoryDetailsScreen } from "./src/screens/TerritoryDetailsScreen";
 import { UserStatsScreen } from "./src/screens/UserStatsScreen";
 import { initI18n, setAppLanguage } from "./src/i18n";
+import { DevGpsSimulatorProvider } from "./src/features/devGps/DevGpsSimulatorProvider";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -65,27 +66,29 @@ export default function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <NavigationContainer theme={navTheme}>
-        <StatusBar style="light" />
-        <Stack.Navigator screenOptions={{ headerShown: false }}>
-          {user ? (
-            <>
-              <Stack.Screen name="MainMap" component={MainMapScreen} />
-              <Stack.Screen name="RunTracking" component={RunTrackingScreen} />
-              <Stack.Screen name="RunSummary" component={RunSummaryScreen} />
-              <Stack.Screen name="TerritoryDetails" component={TerritoryDetailsScreen} />
-              <Stack.Screen name="Team" component={TeamScreen} />
-              <Stack.Screen name="ProfileSettings" component={ProfileSettingsScreen} />
-              <Stack.Screen name="UserStats" component={UserStatsScreen} />
-            </>
-          ) : (
-            <>
-              <Stack.Screen name="Login" component={LoginScreen} />
-              <Stack.Screen name="Register" component={RegisterScreen} />
-            </>
-          )}
-        </Stack.Navigator>
-      </NavigationContainer>
+      <DevGpsSimulatorProvider>
+        <NavigationContainer theme={navTheme}>
+          <StatusBar style="light" />
+          <Stack.Navigator screenOptions={{ headerShown: false }}>
+            {user ? (
+              <>
+                <Stack.Screen name="MainMap" component={MainMapScreen} />
+                <Stack.Screen name="RunTracking" component={RunTrackingScreen} />
+                <Stack.Screen name="RunSummary" component={RunSummaryScreen} />
+                <Stack.Screen name="TerritoryDetails" component={TerritoryDetailsScreen} />
+                <Stack.Screen name="Team" component={TeamScreen} />
+                <Stack.Screen name="ProfileSettings" component={ProfileSettingsScreen} />
+                <Stack.Screen name="UserStats" component={UserStatsScreen} />
+              </>
+            ) : (
+              <>
+                <Stack.Screen name="Login" component={LoginScreen} />
+                <Stack.Screen name="Register" component={RegisterScreen} />
+              </>
+            )}
+          </Stack.Navigator>
+        </NavigationContainer>
+      </DevGpsSimulatorProvider>
     </QueryClientProvider>
   );
 }

@@ -21,6 +21,7 @@ export function RunsPage() {
                 <th>User ID</th>
                 <th>City</th>
                 <th>Status</th>
+                <th>Source</th>
                 <th>Distance</th>
                 <th>Duration</th>
                 <th>Started</th>
@@ -33,6 +34,7 @@ export function RunsPage() {
                   <td className="font-mono text-xs">{run.userId}</td>
                   <td className="font-mono text-xs">{run.cityId}</td>
                   <td>{run.status}</td>
+                  <td>{run.locationSource}{run.isDevSimulated ? " / DEV" : ""}</td>
                   <td>{(run.distanceMeters / 1000).toFixed(2)} km</td>
                   <td>{Math.round(run.durationSeconds / 60)} min</td>
                   <td>{new Date(run.startedAt).toLocaleString()}</td>

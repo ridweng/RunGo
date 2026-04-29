@@ -37,6 +37,7 @@ export type CreateUserInput = {
   emailVerified?: boolean;
   emailVerificationTokenHash?: string | null;
   emailVerificationTokenExpiresAt?: Date | null;
+  canUseDevGpsSimulator?: boolean;
 };
 
 export type UserSearchInput = {
@@ -106,6 +107,8 @@ export interface RunRepositoryPort {
     durationSeconds: number;
     averagePace: number;
     gpsTrace: RunDto["gpsTrace"];
+    locationSource?: RunDto["locationSource"];
+    isDevSimulated?: boolean;
   }): Promise<RunDto>;
   listForUser(userId: UUID): Promise<RunDto[]>;
   listAll(page: number, pageSize: number): Promise<PaginatedResult<RunDto>>;

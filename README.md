@@ -202,6 +202,38 @@ Authenticated users can send team invitations from the mobile team screen. Invit
 
 The mobile map shows current location, a visible 100m conquest radius, team-colored territories, and nearby eligible zones. The client only surfaces eligibility and starts the run flow; the API still validates conquests from the submitted GPS trace before creating territory or trail conquests.
 
+## Developer GPS Simulator
+
+The mobile app now includes a developer-only GPS simulator for territory QA. It is disabled by default and only appears when both of these are true:
+
+- `EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR=true` in the mobile build
+- the authenticated account has `canUseDevGpsSimulator=true` from the API
+
+Local enablement:
+
+```sh
+ENABLE_DEV_GPS_SIMULATOR=true
+DEV_GPS_SIMULATOR_EMAIL=alex.runner@example.com
+EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR=true
+```
+
+Then reseed or register/login with that configured email. The map will show a `Dev GPS` overlay with:
+
+- walk / jog / run presets plus custom m/s
+- joystick movement
+- reset to real GPS
+- center / copy coordinates
+- jump to seeded London / Santiago areas
+- gameplay debug actions and local cache reset controls
+
+Security rules:
+
+- normal users never receive the capability
+- `/auth/me` and `/users/me` expose the capability only after auth
+- simulated runs are marked `locationSource=SIMULATED` and `isDevSimulated=true`
+- the API rejects simulated traces unless `ENABLE_DEV_GPS_SIMULATOR=true` and the user capability is true
+- production builds should keep all three simulator env vars false/empty
+
 ## Mobile Simulator with Dockerized API
 
 Keep Docker API running on `localhost:3001`, then:

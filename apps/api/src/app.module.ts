@@ -138,6 +138,7 @@ import { UsersController } from "./interfaces/http/controllers/users.controller"
           metrics,
           config.getOrThrow<string>("APP_PUBLIC_URL"),
           config.getOrThrow<number>("EMAIL_VERIFICATION_TOKEN_TTL_MINUTES"),
+          config.get<string>("DEV_GPS_SIMULATOR_EMAIL") ?? "",
         ),
       inject: [USER_REPOSITORY, TEAM_REPOSITORY, PASSWORD_HASHER, MAIL_PORT, METRICS_REPOSITORY, ConfigService],
     },
@@ -201,9 +202,9 @@ import { UsersController } from "./interfaces/http/controllers/users.controller"
     },
     {
       provide: FinishRunUseCase,
-      useFactory: (users, cities, trails, territories, runs, conquests, metrics, territoryGameplay) =>
-        new FinishRunUseCase(users, cities, trails, territories, runs, conquests, metrics, territoryGameplay),
-      inject: [USER_REPOSITORY, CITY_REPOSITORY, TRAIL_REPOSITORY, TERRITORY_REPOSITORY, RUN_REPOSITORY, CONQUEST_REPOSITORY, METRICS_REPOSITORY, TerritoryGameplayService],
+      useFactory: (users, cities, trails, territories, runs, conquests, metrics, territoryGameplay, config: ConfigService) =>
+        new FinishRunUseCase(users, cities, trails, territories, runs, conquests, metrics, territoryGameplay, config.get<boolean>("ENABLE_DEV_GPS_SIMULATOR") ?? false),
+      inject: [USER_REPOSITORY, CITY_REPOSITORY, TRAIL_REPOSITORY, TERRITORY_REPOSITORY, RUN_REPOSITORY, CONQUEST_REPOSITORY, METRICS_REPOSITORY, TerritoryGameplayService, ConfigService],
     },
   ],
 })

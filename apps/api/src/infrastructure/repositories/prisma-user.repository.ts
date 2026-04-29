@@ -20,6 +20,7 @@ export class PrismaUserRepository implements UserRepositoryPort {
         city: input.city,
         languagePreference: input.languagePreference ?? null,
         teamId: input.teamId ?? null,
+        canUseDevGpsSimulator: input.canUseDevGpsSimulator ?? false,
         emailVerified: input.emailVerified ?? false,
         emailVerificationTokenHash: input.emailVerificationTokenHash ?? null,
         emailVerificationTokenExpiresAt: input.emailVerificationTokenExpiresAt ?? null,

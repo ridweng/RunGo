@@ -23,6 +23,7 @@ export function UserDetailPage() {
           ["Country", user.data.country],
           ["Team ID", user.data.teamId ?? "No team"],
           ["Status", user.data.isActive ? "Active" : "Inactive"],
+          ["Dev GPS simulator", user.data.canUseDevGpsSimulator ? "Allowed" : "No"],
         ].map(([label, value]) => (
           <div key={label} className="rounded-lg border border-white/10 bg-panel/80 p-4">
             <p className="text-sm text-slate-400">{label}</p>

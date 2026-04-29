@@ -24,6 +24,11 @@ enum RunStatus {
   CANCELLED
 }
 
+enum LocationSource {
+  REAL
+  SIMULATED
+}
+
 enum HealthProvider {
   APPLE_HEALTH
   ANDROID_HEALTH_CONNECT
@@ -122,6 +127,7 @@ model User {
   updatedAt      DateTime     @updatedAt
   lastLoginAt    DateTime?
   isActive       Boolean      @default(true)
+  canUseDevGpsSimulator Boolean @default(false)
   emailVerified  Boolean      @default(false)
   emailVerifiedAt DateTime?
   emailVerificationTokenHash String?
@@ -319,6 +325,8 @@ model Run {
   averagePace     Float       @default(0)
   gpsTrace        Json        @default("[]")
   status          RunStatus   @default(STARTED)
+  locationSource  LocationSource @default(REAL)
+  isDevSimulated  Boolean     @default(false)
   externalProvider HealthProvider?
   externalWorkoutId String?
   externalSyncStatus ExternalSyncStatus @default(NOT_SYNCED)
@@ -341,6 +349,8 @@ model Run {
   @@index([status])
   @@index([startedAt])
   @@index([externalProvider])
+  @@index([locationSource])
+  @@index([isDevSimulated])
   @@unique([externalProvider, externalWorkoutId])
 }
 

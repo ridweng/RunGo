@@ -1,4 +1,4 @@
-import type { ExternalSyncStatus, GpsPoint, HealthProviderId, RunStatus, UUID } from "@rungo/types";
+import type { ExternalSyncStatus, GpsPoint, HealthProviderId, LocationSource, RunStatus, UUID } from "@rungo/types";
 
 export type RunEntity = {
   id: UUID;
@@ -11,6 +11,8 @@ export type RunEntity = {
   averagePace: number;
   gpsTrace: GpsPoint[];
   status: RunStatus;
+  locationSource: LocationSource;
+  isDevSimulated: boolean;
   externalProvider: HealthProviderId | null;
   externalWorkoutId: string | null;
   externalSyncStatus: ExternalSyncStatus;

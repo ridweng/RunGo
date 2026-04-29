@@ -2,9 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking } from "react-native";
 import * as Location from "expo-location";
 
+export type GpsLocationSnapshot = {
+  coords: Location.LocationObjectCoords;
+  timestamp: number;
+};
+
 export function useGpsAccess() {
   const [permission, setPermission] = useState<Location.LocationPermissionResponse | null>(null);
-  const [location, setLocation] = useState<Location.LocationObjectCoords | null>(null);
+  const [location, setLocation] = useState<GpsLocationSnapshot | null>(null);
   const [locationLoading, setLocationLoading] = useState(false);
   const [permissionLoading, setPermissionLoading] = useState(true);
   const [locationError, setLocationError] = useState<Error | null>(null);
@@ -29,19 +34,19 @@ export function useGpsAccess() {
       if (cancelled) return;
       if (lastKnown?.coords) {
         hasLastKnown = true;
-        setLocation(lastKnown.coords);
+        setLocation({ coords: lastKnown.coords, timestamp: lastKnown.timestamp });
       }
 
       const current = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       if (cancelled) return;
-      setLocation(current.coords);
+      setLocation({ coords: current.coords, timestamp: current.timestamp });
 
       watchRef.current = await Location.watchPositionAsync(
         {
           accuracy: Location.Accuracy.Balanced,
           distanceInterval: 10,
         },
-        (next) => setLocation(next.coords),
+        (next) => setLocation({ coords: next.coords, timestamp: next.timestamp }),
       );
     } catch (error) {
       if (cancelled) return;

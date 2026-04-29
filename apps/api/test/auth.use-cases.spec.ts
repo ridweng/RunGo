@@ -24,6 +24,7 @@ const baseUser = {
   updatedAt: new Date(),
   lastLoginAt: null,
   isActive: true,
+  canUseDevGpsSimulator: false,
   emailVerified: true,
   emailVerifiedAt: new Date(),
   emailVerificationTokenHash: null,
@@ -45,7 +46,7 @@ describe("Auth use cases", () => {
     const mail = { sendEmailVerification: jest.fn() };
     const metrics = { record: jest.fn() };
 
-    const register = new RegisterUserUseCase(users as never, teams as never, hasher as never, mail as never, metrics as never, "http://localhost:3001", 60);
+    const register = new RegisterUserUseCase(users as never, teams as never, hasher as never, mail as never, metrics as never, "http://localhost:3001", 60, "");
     const result = await register.execute({
       email: "runner@example.com",
       name: "Runner One",
@@ -68,6 +69,51 @@ describe("Auth use cases", () => {
     const login = new LoginUserUseCase(users as never, { verify: jest.fn() } as never, {} as never, {} as never, { record: jest.fn() } as never);
 
     await expect(login.execute({ email: "runner@example.com", password: "Runner123!" })).rejects.toThrow("Email verification required");
+  });
+
+  it("grants the dev GPS simulator capability only to the configured dev email", async () => {
+    const users = {
+      findByEmail: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockImplementation((input) => Promise.resolve({ ...baseUser, ...input, emailVerified: false })),
+      attachPendingInvites: jest.fn(),
+    };
+    const teams = { findDefault: jest.fn().mockResolvedValue(null) };
+    const hasher = {
+      hash: jest.fn().mockResolvedValue("password-hash"),
+      secureHash: jest.fn((value: string) => `sha-${value}`),
+    };
+    const mail = { sendEmailVerification: jest.fn() };
+    const metrics = { record: jest.fn() };
+    const register = new RegisterUserUseCase(
+      users as never,
+      teams as never,
+      hasher as never,
+      mail as never,
+      metrics as never,
+      "http://localhost:3001",
+      60,
+      "dev.runner@example.com",
+    );
+
+    await register.execute({
+      email: "dev.runner@example.com",
+      name: "Dev Runner",
+      password: "Runner123!",
+      confirmPassword: "Runner123!",
+      country: "United Kingdom",
+      city: "London",
+    });
+    await register.execute({
+      email: "runner@example.com",
+      name: "Runner One",
+      password: "Runner123!",
+      confirmPassword: "Runner123!",
+      country: "United Kingdom",
+      city: "London",
+    });
+
+    expect(users.create).toHaveBeenNthCalledWith(1, expect.objectContaining({ canUseDevGpsSimulator: true }));
+    expect(users.create).toHaveBeenNthCalledWith(2, expect.objectContaining({ canUseDevGpsSimulator: false }));
   });
 
   it("verifies a valid email token", async () => {

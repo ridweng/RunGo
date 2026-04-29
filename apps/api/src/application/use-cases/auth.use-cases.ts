@@ -19,6 +19,8 @@ type RegisterInput = {
   teamId?: UUID;
 };
 
+const normalizeDevSimulatorEmail = (value?: string | null) => value?.trim().toLowerCase() ?? "";
+
 type LoginInput = {
   email: string;
   password: string;
@@ -33,6 +35,7 @@ export class RegisterUserUseCase {
     private readonly metrics: MetricsRepositoryPort,
     private readonly appPublicUrl: string,
     private readonly verificationTokenTtlMinutes: number,
+    private readonly devGpsSimulatorEmail: string,
   ) {}
 
   async execute(input: RegisterInput): Promise<RegistrationResponseDto> {
@@ -53,6 +56,7 @@ export class RegisterUserUseCase {
       country: input.country.trim(),
       city: input.city.trim(),
       teamId: input.teamId ?? defaultTeam?.id ?? null,
+      canUseDevGpsSimulator: normalizeDevSimulatorEmail(this.devGpsSimulatorEmail) === email,
       emailVerified: false,
       emailVerificationTokenHash: this.hasher.secureHash(verificationToken),
       emailVerificationTokenExpiresAt: expiresAt,

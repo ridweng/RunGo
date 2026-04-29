@@ -7,6 +7,7 @@ const mobileEnv = mobileEnvSchema.parse({
   EXPO_PUBLIC_API_URL: process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3001",
   EXPO_PUBLIC_APP_ENV: process.env.EXPO_PUBLIC_APP_ENV ?? "development",
   EXPO_PUBLIC_MAP_PROVIDER: process.env.EXPO_PUBLIC_MAP_PROVIDER ?? "default",
+  EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR: process.env.EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR ?? "false",
 });
 
 const API_URL = mobileEnv.EXPO_PUBLIC_API_URL;
@@ -84,8 +85,8 @@ export const api = {
   acceptTeamInvite: (id: string) => apiRequest<TeamInviteDto>(`/teams/invites/${id}/accept`, { method: "POST" }),
   declineTeamInvite: (id: string) => apiRequest<TeamInviteDto>(`/teams/invites/${id}/decline`, { method: "POST" }),
   startRun: (cityId: string) => apiRequest<RunDto>("/runs/start", { method: "POST", body: JSON.stringify({ cityId }) }),
-  finishRun: (runId: string, gpsTrace: RunDto["gpsTrace"]) =>
-    apiRequest<RunFinishResponseDto>(`/runs/${runId}/finish`, { method: "POST", body: JSON.stringify({ gpsTrace }) }),
+  finishRun: (runId: string, gpsTrace: RunDto["gpsTrace"], options?: { locationSource?: RunDto["locationSource"]; isDevSimulated?: boolean }) =>
+    apiRequest<RunFinishResponseDto>(`/runs/${runId}/finish`, { method: "POST", body: JSON.stringify({ gpsTrace, ...options }) }),
   updateRunHealthMetadata: (runId: string, input: Partial<Pick<RunDto, "externalProvider" | "externalWorkoutId" | "externalSyncStatus" | "syncedToHealthAt" | "heartRateAvg" | "heartRateMax" | "caloriesBurned" | "steps" | "sourceDevice">>) =>
     apiRequest<RunDto>(`/runs/${runId}/health-metadata`, { method: "PATCH", body: JSON.stringify(input) }),
   myRuns: () => apiRequest<RunDto[]>("/runs/me"),

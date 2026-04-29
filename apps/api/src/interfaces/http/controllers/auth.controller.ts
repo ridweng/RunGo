@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Inject, NotFoundException, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import type { AuthResponseDto, RegistrationResponseDto } from "@rungo/types";
 import type { Response } from "express";
@@ -12,8 +12,11 @@ import {
   ResendVerificationEmailUseCase,
   VerifyEmailUseCase,
 } from "../../../application/use-cases/auth.use-cases";
+import { USER_REPOSITORY } from "../../../application/ports/tokens";
+import type { UserRepositoryPort } from "../../../application/ports/repositories";
 import { JwtAuthGuard } from "../guards/jwt-auth.guard";
 import type { RequestWithUser } from "../../../common/request-user";
+import { toAuthUser } from "../../../domain/entities/user.entity";
 
 @Controller("auth")
 export class AuthController {
@@ -25,6 +28,7 @@ export class AuthController {
     private readonly verifyEmail: VerifyEmailUseCase,
     private readonly resendVerificationEmail: ResendVerificationEmailUseCase,
     private readonly emailVerificationStatus: EmailVerificationStatusUseCase,
+    @Inject(USER_REPOSITORY) private readonly users: UserRepositoryPort,
   ) {}
 
   @Post("register")
@@ -85,8 +89,10 @@ export class AuthController {
 
   @UseGuards(JwtAuthGuard)
   @Get("me")
-  me(@Req() request: RequestWithUser) {
-    return request.user;
+  async me(@Req() request: RequestWithUser) {
+    const user = await this.users.findById(request.user.id);
+    if (!user) throw new NotFoundException("User not found");
+    return toAuthUser(user);
   }
 }
 

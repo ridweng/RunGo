@@ -14,6 +14,8 @@ export class PrismaRunRepository implements RunRepositoryPort {
         userId: input.userId,
         cityId: input.cityId,
         startedAt: input.startedAt,
+        locationSource: "REAL",
+        isDevSimulated: false,
       },
     });
     return toRunDto(run);
@@ -34,6 +36,8 @@ export class PrismaRunRepository implements RunRepositoryPort {
         averagePace: input.averagePace,
         gpsTrace: input.gpsTrace,
         status: "COMPLETED",
+        locationSource: input.locationSource ?? "REAL",
+        isDevSimulated: input.isDevSimulated ?? false,
       },
     });
     if (result.count !== 1) throw new Error("RUN_ALREADY_FINISHED");

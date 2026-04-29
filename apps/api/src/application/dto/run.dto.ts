@@ -1,4 +1,4 @@
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsDateString, IsNumber, IsOptional, IsUUID, Max, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsDateString, IsIn, IsNumber, IsOptional, IsUUID, Max, Min, ValidateNested } from "class-validator";
 import { Type } from "class-transformer";
 
 export class StartRunDto {
@@ -40,4 +40,12 @@ export class FinishRunDto {
   @ValidateNested({ each: true })
   @Type(() => GpsPointDto)
   gpsTrace!: GpsPointDto[];
+
+  @IsOptional()
+  @IsIn(["REAL", "SIMULATED"])
+  locationSource?: "REAL" | "SIMULATED";
+
+  @IsOptional()
+  @IsBoolean()
+  isDevSimulated?: boolean;
 }

@@ -32,6 +32,7 @@ export class JwtTokenAdapter implements TokenServicePort {
         city: user.city,
         country: user.country,
         languagePreference: user.languagePreference,
+        canUseDevGpsSimulator: user.canUseDevGpsSimulator,
       },
       {
         secret: this.config.getOrThrow<string>("JWT_ACCESS_SECRET"),

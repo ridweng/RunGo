@@ -6,8 +6,10 @@ const prisma = new PrismaClient();
 const pepper = process.env.PASSWORD_PEPPER ?? "local-dev-pepper-change-me";
 const seedMode = process.env.SEED_MODE ?? "append";
 const nodeEnv = process.env.NODE_ENV ?? "development";
+const devGpsSimulatorEmail = (process.env.DEV_GPS_SIMULATOR_EMAIL ?? "").trim().toLowerCase();
 
 const hashPassword = (password: string) => argon2.hash(`${password}${pepper}`);
+const canUseDevGpsSimulatorForEmail = (email: string) => devGpsSimulatorEmail.length > 0 && email.trim().toLowerCase() === devGpsSimulatorEmail;
 
 const line = (coordinates: [number, number][]) => ({
   type: "LineString",
@@ -103,6 +105,7 @@ async function main() {
         country: "United Kingdom",
         city: "London",
         teamId: neonStriders.id,
+        canUseDevGpsSimulator: canUseDevGpsSimulatorForEmail(process.env.ADMIN_EMAIL ?? "admin@rungo.local"),
         emailVerified: true,
         emailVerifiedAt: new Date(),
         lastLoginAt: new Date(),
@@ -117,6 +120,7 @@ async function main() {
         country: "United Kingdom",
         city: "London",
         teamId: neonStriders.id,
+        canUseDevGpsSimulator: canUseDevGpsSimulatorForEmail("alex.runner@example.com"),
         emailVerified: true,
         emailVerifiedAt: new Date(),
         lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 8),
@@ -131,6 +135,7 @@ async function main() {
         country: "Chile",
         city: "Santiago",
         teamId: andesVolt.id,
+        canUseDevGpsSimulator: canUseDevGpsSimulatorForEmail("sofia.runner@example.com"),
         emailVerified: true,
         emailVerifiedAt: new Date(),
         lastLoginAt: new Date(Date.now() - 1000 * 60 * 60 * 30),

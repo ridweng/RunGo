@@ -24,6 +24,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
     city: string;
     country: string;
     languagePreference?: "en" | "es" | null;
+    canUseDevGpsSimulator?: boolean;
   }): AuthUser {
     return {
       id: payload.sub,
@@ -35,6 +36,7 @@ export class JwtStrategy extends PassportStrategy(Strategy, "jwt") {
       city: payload.city,
       country: payload.country,
       languagePreference: payload.languagePreference ?? null,
+      canUseDevGpsSimulator: payload.canUseDevGpsSimulator ?? false,
     };
   }
 }

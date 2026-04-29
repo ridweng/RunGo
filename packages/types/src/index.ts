@@ -26,6 +26,7 @@ export type UserRole = "USER" | "ADMIN";
 export type RunStatus = "STARTED" | "COMPLETED" | "CANCELLED";
 export type Difficulty = "EASY" | "MEDIUM" | "HARD";
 export type ExternalSyncStatus = "NOT_SYNCED" | "SYNCED" | "FAILED" | "PARTIAL" | "IMPORTED";
+export type LocationSource = "REAL" | "SIMULATED";
 export type TerritoryGameplayStatus =
   | "NEUTRAL"
   | "OWNED_BY_MY_TEAM"
@@ -72,6 +73,7 @@ export type AuthUser = {
   city: string;
   languagePreference: "en" | "es" | null;
   teamId: UUID | null;
+  canUseDevGpsSimulator: boolean;
 };
 
 export type TeamInviteStatus = "PENDING" | "ACCEPTED" | "DECLINED" | "EXPIRED";
@@ -239,6 +241,8 @@ export type RunDto = {
   averagePace: number;
   gpsTrace: GpsPoint[];
   status: RunStatus;
+  locationSource: LocationSource;
+  isDevSimulated: boolean;
   externalProvider: HealthProviderId | null;
   externalWorkoutId: string | null;
   externalSyncStatus: ExternalSyncStatus;

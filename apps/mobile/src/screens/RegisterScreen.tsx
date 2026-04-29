@@ -13,7 +13,7 @@ import { api } from "../services/api";
 import { useAuthStore } from "../state/authStore";
 import { colors } from "../theme/colors";
 
-export function RegisterScreen({ navigation }: NativeStackScreenProps<RootStackParamList, "Register">) {
+export function RegisterScreen({ navigation, route }: NativeStackScreenProps<RootStackParamList, "Register">) {
   const { t } = useTranslation();
   const register = useAuthStore((state) => state.register);
   const login = useAuthStore((state) => state.login);
@@ -38,6 +38,24 @@ export function RegisterScreen({ navigation }: NativeStackScreenProps<RootStackP
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const autoLoginInFlight = useRef(false);
   const pulse = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    const verificationEmail = route.params?.verificationEmail?.trim();
+    if (!verificationEmail) return;
+
+    setVerificationEmail(verificationEmail);
+    setVerificationStatusMessage(t("verification.sentStatus", { email: verificationEmail }));
+    setForm((current) => ({
+      ...current,
+      email: verificationEmail,
+      password: route.params?.password ?? current.password,
+      confirmPassword: route.params?.password ?? current.confirmPassword,
+      country: route.params?.country ?? current.country,
+      city: route.params?.city ?? current.city,
+    }));
+    setFormError("");
+    setFieldErrors({});
+  }, [route.params?.city, route.params?.country, route.params?.password, route.params?.verificationEmail, t]);
 
   useEffect(() => {
     let isMounted = true;

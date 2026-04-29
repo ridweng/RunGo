@@ -87,6 +87,29 @@ Practical mobile helper coverage:
 - Territory state to color mapping
 - Conquest summary formatting
 - Start Run disabled when GPS is unavailable
+- Dev GPS simulator gating helper
+- Simulated point generation timestamps
+- Simulated movement math
+
+## Dev GPS Simulator QA
+
+Use the simulator only with:
+
+- `ENABLE_DEV_GPS_SIMULATOR=true`
+- `DEV_GPS_SIMULATOR_EMAIL=<authorized email>`
+- `EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR=true`
+
+Recommended local flow:
+
+1. Seed or register the configured dev account.
+2. Log into mobile with that account and confirm the `Dev GPS` overlay is visible.
+3. Jump to London and confirm the map state refreshes around the seeded territory.
+4. Move with the joystick at walk, jog, and run presets and confirm the coordinate readout changes.
+5. Start a run, move with the simulator, finish, and confirm the run is stored as `SIMULATED`.
+6. Jump to Santiago and repeat claim / reinforce / steal checks without leaving the simulator.
+7. Toggle poor GPS accuracy and confirm suspicious/debug output changes.
+8. Toggle simulated GPS denied and confirm the map gate behaves like a denied permission state without changing OS settings.
+9. Disable the simulator or reset to real GPS and confirm the location source returns to `REAL`.
 
 ## Remaining gaps
 

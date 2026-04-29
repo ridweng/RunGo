@@ -10,6 +10,20 @@ Required env:
 - `EXPO_PUBLIC_API_URL`
 - `EXPO_PUBLIC_APP_ENV`
 - `EXPO_PUBLIC_MAP_PROVIDER`
+- `EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR` (`false` by default)
+
+Developer GPS simulator local setup:
+
+```sh
+ENABLE_DEV_GPS_SIMULATOR=true
+DEV_GPS_SIMULATOR_EMAIL=alex.runner@example.com
+EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR=true
+```
+
+Notes:
+- the mobile overlay renders only when the authenticated account receives `canUseDevGpsSimulator=true`
+- use the on-map `Dev GPS` joystick to move, jump to London/Santiago, reset to real GPS, and inspect gameplay debug state
+- keep the flag off for public builds
 
 ## Android Emulator
 
@@ -25,6 +39,7 @@ Required env:
 ## Production API Setup
 
 Set `EXPO_PUBLIC_API_URL` to HTTPS production API origin before EAS builds.
+Keep `EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR=false` for production.
 
 ## Multilingual Support
 
@@ -63,10 +78,11 @@ This repo includes:
 
 1. Configure app identifiers/signing credentials.
 2. Validate auth, run tracking, and logout on physical iOS + Android devices.
-3. Validate health connect/disconnect/import/export and no-crash behavior when unavailable.
-4. Verify production API URL and CORS allow-list.
-5. Update app metadata, privacy labels, and screenshots.
-6. Complete legal docs (Terms/Privacy Policy placeholders replacement).
+3. Validate the developer GPS simulator only in internal builds, using the authorized dev account.
+4. Validate health connect/disconnect/import/export and no-crash behavior when unavailable.
+5. Verify production API URL, dev-simulator flags, and CORS allow-list.
+6. Update app metadata, privacy labels, and screenshots.
+7. Complete legal docs (Terms/Privacy Policy placeholders replacement).
 # Territory Manual QA
 
 Before a mobile release, manually test in London and Santiago seed data:

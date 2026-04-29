@@ -71,6 +71,8 @@ export const apiEnvSchema = z
     MAIL_FROM: z.string().email().default("no-reply@rungo.local"),
     APP_PUBLIC_URL: z.string().url().default("http://localhost:3001"),
     EMAIL_VERIFICATION_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(60),
+    ENABLE_DEV_GPS_SIMULATOR: boolishSchema.default(false),
+    DEV_GPS_SIMULATOR_EMAIL: z.string().trim().default(""),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return;
@@ -142,6 +144,7 @@ export const mobileEnvSchema = z.object({
   EXPO_PUBLIC_API_URL: z.string().url(),
   EXPO_PUBLIC_APP_ENV: appEnvSchema,
   EXPO_PUBLIC_MAP_PROVIDER: z.enum(["google", "apple", "osm", "mapbox", "default"]).default("default"),
+  EXPO_PUBLIC_ENABLE_DEV_GPS_SIMULATOR: boolishSchema.default(false),
 });
 
 export type MobileEnv = z.infer<typeof mobileEnvSchema>;

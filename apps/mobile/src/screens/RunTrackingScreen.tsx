@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
-import * as Location from "expo-location";
 import MapView, { Polyline } from "react-native-maps";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useTranslation } from "react-i18next";
@@ -14,6 +13,7 @@ import { getHealthPreferences } from "../infrastructure/health/healthPreferences
 import { useRunStore } from "../state/runStore";
 import { colors } from "../theme/colors";
 import { formatDistance, formatDuration } from "../utils/format";
+import { useLocationSource } from "../features/devGps/DevGpsSimulatorProvider";
 
 export function RunTrackingScreen({ navigation }: NativeStackScreenProps<RootStackParamList, "RunTracking">) {
   const { t } = useTranslation();
@@ -23,8 +23,10 @@ export function RunTrackingScreen({ navigation }: NativeStackScreenProps<RootSta
   const setSummary = useRunStore((state) => state.setSummary);
   const setActiveRun = useRunStore((state) => state.setActiveRun);
   const resetTrace = useRunStore((state) => state.resetTrace);
+  const setLastFinishError = useRunStore((state) => state.setLastFinishError);
   const [elapsed, setElapsed] = useState(0);
   const [finishing, setFinishing] = useState(false);
+  const { currentGpsPoint, locationSource, hasGpsPermission } = useLocationSource();
 
   useEffect(() => {
     if (!activeRun) navigation.replace("MainMap");
@@ -38,37 +40,17 @@ export function RunTrackingScreen({ navigation }: NativeStackScreenProps<RootSta
   }, [activeRun]);
 
   useEffect(() => {
-    let subscription: Location.LocationSubscription | null = null;
-    async function watch() {
-      const permission = await Location.requestForegroundPermissionsAsync();
-      if (permission.status !== "granted") {
-        Alert.alert(t("alerts.locationRequired"), t("alerts.locationPermissionNeeded"));
-        return;
-      }
-      subscription = await Location.watchPositionAsync(
-        {
-          accuracy: Location.Accuracy.Highest,
-          distanceInterval: 8,
-          timeInterval: 4000,
-        },
-        (location) => {
-          const point = {
-            latitude: location.coords.latitude,
-            longitude: location.coords.longitude,
-            timestamp: new Date(location.timestamp).toISOString(),
-          };
-          addPoint({
-            ...point,
-            ...(location.coords.accuracy != null ? { accuracyMeters: location.coords.accuracy } : {}),
-            ...(location.coords.altitude != null ? { altitudeMeters: location.coords.altitude } : {}),
-            ...(location.coords.speed != null ? { speedMetersPerSecond: location.coords.speed } : {}),
-          });
-        },
-      );
+    if (!hasGpsPermission && locationSource === "REAL") {
+      Alert.alert(t("alerts.locationRequired"), t("alerts.locationPermissionNeeded"));
     }
-    void watch();
-    return () => subscription?.remove();
-  }, [addPoint]);
+  }, [hasGpsPermission, locationSource, t]);
+
+  useEffect(() => {
+    if (!currentGpsPoint) return;
+    const last = trace[trace.length - 1];
+    if (last?.timestamp === currentGpsPoint.timestamp) return;
+    addPoint(currentGpsPoint);
+  }, [addPoint, currentGpsPoint, trace]);
 
   const distance = useMemo(() => calculateTraceDistanceMeters(trace), [trace]);
   const pace = formatPace(calculateAveragePaceSecondsPerKm(distance, Math.max(elapsed, 1)));
@@ -81,7 +63,10 @@ export function RunTrackingScreen({ navigation }: NativeStackScreenProps<RootSta
     }
     setFinishing(true);
     try {
-      const summary = await api.finishRun(activeRun.id, trace);
+      const summary = await api.finishRun(activeRun.id, trace, {
+        locationSource,
+        isDevSimulated: locationSource === "SIMULATED",
+      });
       try {
         const preferences = await getHealthPreferences();
         if (preferences.provider && preferences.exportEnabled) {
@@ -123,10 +108,12 @@ export function RunTrackingScreen({ navigation }: NativeStackScreenProps<RootSta
         }
       }
       setSummary(summary);
+      setLastFinishError(null);
       setActiveRun(null);
       resetTrace();
       navigation.replace("RunSummary");
     } catch (error) {
+      setLastFinishError(error instanceof Error ? error.message : t("common.tryAgain"));
       Alert.alert(t("alerts.finishFailed"), error instanceof Error ? error.message : t("common.tryAgain"));
     } finally {
       setFinishing(false);
